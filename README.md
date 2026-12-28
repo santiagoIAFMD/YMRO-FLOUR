@@ -29,7 +29,7 @@ Aplicación web responsive para panaderías de barrio en Colombia. Una sola apli
 
 - **Frontend:** React 19, Vite 8, TypeScript, React Router 7, TanStack Query, `lucide-react`, `qrcode.react`, `aws-amplify` (solo en modo Cognito). CSS propio (sin librería de UI) con Fuentes Fraunces y Manrope.
 - **Backend:** Node.js + Express 5 + TypeScript. En local usa **PGlite** (PostgreSQL embebido en `server/data/ymro-flour`, no requiere Docker ni psql). En producción usa `pg` contra un PostgreSQL gestionado y se empaqueta como función Lambda con `serverless-http`.
-- **AWS (Amplify Gen 2):** Cognito (login por correo) + una función Lambda (`amplify/functions/api`) expuesta con Function URL. Configuración en `amplify/`.
+- **AWS:** El frontend se publica en **AWS Amplify Gen 3** (`amplify.jsonc`). El backend previsto es Cognito (login por correo) + una función Lambda (`amplify/functions/api`) con Function URL (definida en `amplify/` para Amplify Gen 2 o desplegable con SAM) contra PostgreSQL gestionado.
 
 ## Cómo correr en local
 
@@ -104,13 +104,14 @@ Detalles completos en [`docs/ARQUITECTURA-MVP.md`](docs/ARQUITECTURA-MVP.md).
 ## Estructura del proyecto
 
 ```
-amplify/                      Configuración de AWS Amplify Gen 2
+amplify/                      Backend previsto para Amplify Gen 2 (Cognito + Lambda API)
   backend.ts                  Auth + función API, permisos de Cognito, Function URL y salida custom.api_url
   auth/resource.ts            Cognito User Pool (ingreso por correo)
   functions/api/resource.ts   Definición de la función Lambda `api`
   functions/api/handler.ts    Reexporta server/src/lambda.ts
-amplify.yml                   Build de Amplify Hosting (backend + frontend)
-amplify_outputs.json          Stub local; en AWS lo genera Amplify al desplegar
+amplify.jsonc                 Build y ruteo SPA para AWS Amplify Gen 3 (app `ymro-flouur`)
+amplify.yml                   Build de Amplify Gen 2/Hosting (no la usa la app Gen 3)
+amplify_outputs.json          Stub local; en AWS lo genera Amplify al desplegar el backend
 docs/ARQUITECTURA-MVP.md      Diseño aprobado
 server/
   src/app.ts                  App Express: API + sirve dist/ en local
@@ -138,9 +139,18 @@ npm test
 
 Cubren las reglas de costos/márgenes, utilidad atribuible, cobro (mantenimiento, reparto, topes), aislamiento entre cuentas, permisos por rol, validaciones del formulario público y principales flujos de la API (PGlite en memoria).
 
-## Despliegue en AWS (no ejecutado en este entorno)
+## Despliegue en AWS
 
-> **Nota:** El despliegue en AWS **no se ejecutó** porque este entorno no tiene credenciales de AWS, AWS CLI ni Docker. La configuración de Amplify Gen 2 (`amplify/backend.ts`, `amplify/auth/resource.ts`, `amplify/functions/api/*`, `amplify.yml`) y este procedimiento quedan listos para ejecutarse con una cuenta real.
+### Estado actual (28/12/2026)
+
+- La app **`ymro-flouur`** (cuenta `617394173865`, región `us-east-2`) existe en **AWS Amplify Gen 3** y su frontend ya está publicado en **https://ymro-flouur.amplify.app** desde la rama `main`.
+- La primera implementación falló en `npm ci` porque `package-lock.json` no estaba sincronizado con `package.json`; se regeneró el lockfile, se agregó `amplify.jsonc` (`npm ci` → `npm run build` → `dist`, con `spa_fallback: /index.html`) y la siguiente implementación quedó exitosa.
+- **Pendiente para que la app funcione de verdad:** desplegar el backend (Cognito + Lambda `ymroFlourApi` + PostgreSQL gestionado con esquema y superadmin) y conectar el frontend con él (`VITE_AUTH_MODE=cognito` y `VITE_API_URL` o `amplify_outputs.json`). Mientras eso no esté, `/api/*` en el dominio de Amplify devuelve el `index.html` y el ingreso no funciona.
+- El backend está definido para **Amplify Gen 2** (`amplify/` + `amplify.yml`). La app creada en la consola es **Gen 3**, que usa `amplify.jsonc` y un backend propio distinto (PostgreSQL gestionado + Better Auth + Data API); el backend Express actual todavía no está desplegado en AWS.
+
+### Arquitectura prevista para el backend (Gen 2 / Lambda)
+
+> **Nota:** Esta parte **no se ejecutó** todavía porque este entorno no tiene credenciales de AWS. La configuración de Amplify Gen 2 (`amplify/backend.ts`, `amplify/auth/resource.ts`, `amplify/functions/api/*`, `amplify.yml`) y este procedimiento quedan listos para ejecutarse con una cuenta real.
 
 Arquitectura prevista:
 
@@ -156,21 +166,19 @@ Lambda ymroFlourApi (Express + serverless-http)  ──  PostgreSQL gestionado (
    └── Function URL pública (HTTPS) con CORS
 ```
 
-Pasos sugeridos:
+Pasos pendientes para habilitar el backend (no ejecutados todavía):
 
 1. **PostgreSQL gestionado.** Crea una base PostgreSQL (por ejemplo RDS PostgreSQL con acceso público y SSL, o Neon/Supabase). Guarda la cadena de conexión; debe incluir el usuario, la clave, el host, la base y SSL (`sslmode=require`). Aplica el esquema desde tu máquina:
    ```bash
    DATABASE_URL="postgres://usuario:clave@host:5432/ymro_flour?sslmode=require" npm run db:init
    ```
-2. **Publica el repositorio** en GitHub/GitLab/Bitbucket y crea una app de **Amplify Hosting** conectada a la rama. `amplify.yml` se encarga de:
-   - `npx ampx pipeline-deploy --branch $AWS_BRANCH --app-id $AWS_APP_ID` (crea Cognito, la función `ymroFlourApi`, su Function URL y genera `amplify_outputs.json`);
-   - `VITE_AUTH_MODE=cognito npm run build` (compila el frontend con el modo Cognito).
-3. **Secreto `DATABASE_URL`.** Regístralo en la consola de Amplify (Hosting → Environment variables → Secrets) o, para un sandbox, con `npx ampx sandbox secret set DATABASE_URL`. La función lo recibe como variable de entorno; `amplify/functions/api/resource.ts` ya fija `AUTH_MODE=cognito` y `DATABASE_SSL=require`. Opcionalmente define `VITE_PUBLIC_APP_URL=https://<tu-rama>.<app-id>.amplifyapp.com` si quieres fijar la URL canónica de los QR (si no, se usa `window.location.origin`).
+2. **Desplegar el backend Gen 2.** Crea un backend/app de **Amplify Gen 2** independiente (el hosting Gen 3 no ejecuta `ampx pipeline-deploy`) y usa `amplify.yml`: `npx ampx pipeline-deploy --branch $AWS_BRANCH --app-id $AWS_APP_ID` crea Cognito, la función `ymroFlourApi`, su Function URL y genera `amplify_outputs.json`. Registra el secreto `DATABASE_URL` en ese backend (consola de Amplify Gen 2 o `npx ampx sandbox secret set DATABASE_URL`); `amplify/functions/api/resource.ts` ya fija `AUTH_MODE=cognito` y `DATABASE_SSL=require`.
+3. **Conectar el frontend de `ymro-flouur`.** En las variables de entorno `production` de la app Gen 3 define `VITE_API_URL=<Function URL del backend>` y `VITE_AUTH_MODE=cognito` (y, si quieres, `VITE_PUBLIC_APP_URL=https://ymro-flouur.amplify.app`), y cambia el build de `amplify.jsonc` a `VITE_AUTH_MODE=cognito npm run build`; luego haz push o redespliega.
 4. **Primer superadmin.** Cuando el backend esté desplegado, crea en la consola de Cognito (User Pool de la app) un usuario con el correo del administrador (por ejemplo `admin@ymroflour.co`), sin enviar invitación, y copia su **sub** (atributo `sub`). Luego regístralo en la base:
    ```bash
    DATABASE_URL="postgres://..." npm run db:superadmin -- admin@ymroflour.co "<sub-de-cognito>" "Administrador YMRO-FLOUR"
    ```
-   Entra a `https://<tu-app>.amplifyapp.com/login` con ese correo y la contraseña temporal; Cognito pedirá cambiarla en el primer ingreso.
+   Entra a `https://ymro-flouur.amplify.app/login` con ese correo y la contraseña temporal; Cognito pedirá cambiarla en el primer ingreso.
 5. **Alta de panaderías.** Desde `/admin` crea cada panadería con los datos de su dueño/a. La API crea el usuario en Cognito con `AdminCreateUser` (contraseña temporal mostrada una sola vez), la cuenta, su configuración y el enlace público `/r/{cuenta_id}`. El dueño crea a sus ayudantes desde `/app/equipo`.
 6. **Cobro real.** El día que cierres el mes, mira el costo real de Amplify y de la base de datos en AWS Cost Explorer y regístralo en `/admin/cobro`; genera los cobros y márcalos como pagados a medida que te paguen. Ese valor real (no uno fijo) es el que se reparte entre las panaderías activas.
 
