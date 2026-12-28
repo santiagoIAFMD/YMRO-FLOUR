@@ -1,0 +1,16 @@
+{
+  "auth": {
+    "user_pool_id": "us-east-1_REEMPLAZAR",
+    "user_pool_client_id": "REEMPLAZAR_CLIENT_ID",
+    "aws_region": "us-east-1",
+    "username_attributes": ["email"],
+    "user_verification_types": ["email"],
+    "mfa_methods": [],
+    "standard_required_attributes": ["email"],
+    "user_pool_tags": {}
+  },
+  "custom": {
+    "api_url": ""
+  },
+  "version": "1.3"
+}

@@ -1,0 +1,70 @@
+import { PGlite } from '@electric-sql/pglite';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { BaseDatos, Consultable, Registro } from './tipos';
+import { ejecutarSeed } from './seed';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function leerEsquema(): string {
+  return fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+}
+
+export interface OpcionesPglite {
+  dataDir?: string;
+  seed?: boolean;
+  silencioso?: boolean;
+}
+
+/**
+ * PostgreSQL embebido (PGlite) para desarrollo local, pruebas y demo.
+ * En AWS se usa PostgreSQL gestionado con el adaptador pg.
+ */
+export async function crearBasePglite(opciones: OpcionesPglite = {}): Promise<BaseDatos> {
+  const dataDir = opciones.dataDir ?? 'server/data/ymro-flour';
+  const esMemoria = dataDir === 'memory://' || dataDir === ':memory:';
+  let ruta: string | undefined;
+  if (!esMemoria) {
+    ruta = path.resolve(process.cwd(), dataDir);
+    fs.mkdirSync(ruta, { recursive: true });
+  }
+  const pg = ruta ? new PGlite(ruta) : new PGlite();
+  await pg.waitReady;
+  await pg.exec(leerEsquema());
+
+  const q: Consultable = {
+    async query<T = Registro>(texto: string, params?: unknown[]): Promise<T[]> {
+      const res = await pg.query<T>(texto, params as any[]);
+      return res.rows;
+    },
+  };
+
+  const db: BaseDatos = {
+    query: q.query,
+    async tx<T>(fn: (tx: Consultable) => Promise<T>): Promise<T> {
+      return pg.transaction(async (tx) => {
+        const txQ: Consultable = {
+          async query<R = Registro>(texto: string, params?: unknown[]): Promise<R[]> {
+            const res = await tx.query<R>(texto, params as any[]);
+            return res.rows;
+          },
+        };
+        return fn(txQ);
+      }) as Promise<T>;
+    },
+    async cerrar() {
+      await pg.close();
+    },
+  };
+
+  const seed = opciones.seed ?? true;
+  if (seed) {
+    const [{ n }] = await db.query<{ n: number | string }>('SELECT COUNT(*)::int AS n FROM cuentas');
+    if (Number(n) === 0) {
+      await ejecutarSeed(db, { silencioso: opciones.silencioso });
+    }
+  }
+
+  return db;
+}

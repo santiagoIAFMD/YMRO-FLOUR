@@ -1,0 +1,289 @@
+# YMRO-FLOUR · Arquitectura del MVP
+
+> Documento de diseño previo a la implementación. Resume el modelo de datos, las pantallas, el filtrado por cuenta y las reglas de negocio del MVP.
+
+## 1. Resumen
+
+- **Producto:** YMRO-FLOUR, una sola aplicación web responsive para panaderías de barrio en Colombia.
+- **Escala:** 2 panaderías en operación normal; máximo esperado 6–10. No se diseña para cientos de cuentas ni para una base por panadería.
+- **URL:** la URL de AWS Amplify (`https://<rama>.<app-id>.amplifyapp.com`). No hay dominio propio. El QR y los enlaces públicos usan `https://<url-de-amplify>/r/{cuenta_id}`.
+- **Stack:** React + Vite + TypeScript (frontend), API REST en Express empaquetada como función de AWS Amplify Gen 2, Cognito para autenticación, PostgreSQL para datos. En desarrollo local corre con PGlite (PostgreSQL en WebAssembly) para no exigir Docker ni credenciales de AWS; el adaptador de producción usa `pg` contra PostgreSQL gestionado.
+- **Zona horaria:** `America/Bogota`. Las fechas de negocio se guardan como `date` (AAAA-MM-DD) calculado en Bogotá. Los instantes se guardan como `timestamptz`.
+- **Aislamiento:** toda tabla de negocio tiene `cuenta_id NOT NULL`. El servidor obtiene la cuenta desde la sesión (cookie local o JWT de Cognito), nunca desde el cuerpo, query o parámetros del cliente.
+
+### Modos de ejecución
+
+| Modo | Frontend | API | Base de datos | Autenticación |
+|---|---|---|---|---|
+| Local / demo | Vite en `localhost:5173` | Express en `localhost:3001` | PGlite persistente en `server/data/` | Cookie httpOnly `ymro_session` |
+| AWS | Amplify Hosting | Lambda (Function URL) con el mismo código Express | PostgreSQL gestionado con `DATABASE_URL` | Cognito (JWT en `Authorization: Bearer`) |
+
+El modo local usa una tabla auxiliar `credenciales_locales` y `sesiones_locales`. **En AWS no se usan**: las contraseñas viven y se verifican en Cognito, y el backend solo valida el JWT y lo relaciona con `usuarios.cognito_sub`.
+
+## 2. Modelo de datos
+
+Convenciones:
+
+- `cuenta_id` es `text` con formato `c_XXXXXX` (los demos usan `c_01H` y `c_02H`).
+- Los IDs de negocio son `uuid` generados con `gen_random_uuid()`.
+- El dinero se guarda en `numeric`; las sumas se redondean a pesos colombianos en la API.
+- Las llaves foráneas de negocio son compuestas `(cuenta_id, id)` para que la base impida mezclar filas de dos panaderías.
+- `▲` marca tablas globales del sistema (no pertenecen a una panadería).
+
+### 2.1 Sistema y acceso
+
+| Tabla | Campos principales | cuenta_id |
+|---|---|---|
+| `cuentas` | `id` (PK, el `cuenta_id`), `nombre`, `ciudad`, `estado` (`activa`/`pausada`/`eliminada`), `creada_en`, `actualizada_en`, `eliminada_en` | Es el propio `cuenta_id` |
+| `configuracion_cuenta` | `cuenta_id` (PK/FK), `margen_minimo_porcentaje` (30), `limite_campanas_dia` (1), `porcentaje_cargo_variable` (20), `tope_cargo_variable_cop` (200000), `mantenimiento_cop` (250000), `actualizado_en` | PK |
+| `usuarios` | `id`, `cuenta_id` (nulo solo para superadmin), `cognito_sub`, `email`, `nombre`, `rol` (`superadmin`/`dueno`/`ayudante`), `activo`, `creado_en` | Nulo solo en superadmin |
+| `credenciales_locales` ▲ | `usuario_id` (PK/FK), `password_hash` (scrypt) | Solo modo local |
+| `sesiones_locales` ▲ | `token_hash` (PK), `usuario_id`, `expira_en` | Solo modo local |
+| `costos_infraestructura` ▲ | `periodo` (PK, `YYYY-MM`), `monto_cop`, `monto_usd`, `tasa_cambio`, `notas`, `registrado_por`, `actualizado_en` | Global: lo administra el superadmin |
+
+### 2.2 Costos y productos
+
+| Tabla | Campos principales | cuenta_id |
+|---|---|---|
+| `insumos` | `id`, `cuenta_id`, `nombre`, `unidad_base` (`g`/`ml`/`unidad`), `precio_base` (COP por g/ml/unidad), `creado_en`, `actualizado_en`. Único `(cuenta_id, nombre)` | Sí |
+| `productos` | `id`, `cuenta_id`, `nombre`, `categoria`, `precio_venta`, `rendimiento` (unidades que salen de la receta), `costo_gas_estimado` (gas/horno de ese hornado), `activo`, `creado_en`, `actualizado_en` | Sí |
+| `receta_items` | `id`, `cuenta_id`, `producto_id`, `insumo_id`, `cantidad` (en unidad base). Único `(cuenta_id, producto_id, insumo_id)` | Sí |
+| `cambios_precio` | `id`, `cuenta_id`, `producto_id`, `precio_anterior`, `precio_nuevo`, `costo_momento`, `margen_anterior`, `margen_nuevo`, `motivo` (`correccion_margen`/`otro`), `usuario_id`, `creado_en` | Sí |
+
+**Cálculo de costo (siempre en servidor):**
+
+```
+costo_unitario = (Σ(receta.cantidad × insumo.precio_base) + producto.costo_gas_estimado) / producto.rendimiento
+margen_pesos   = precio_venta − costo_unitario
+margen_%       = margen_pesos / precio_venta × 100      (si precio_venta > 0)
+```
+
+El costo no se guarda en `productos`: se recalcula con el precio vigente de los insumos. Si un insumo sube, todos los productos que lo usan quedan actualizados de inmediato. Un producto sin `receta_items` se marca como **“Sin receta”** (costo incompleto) en la interfaz.
+
+### 2.3 Caja, gastos y fiados
+
+| Tabla | Campos principales | cuenta_id |
+|---|---|---|
+| `ventas` | `id`, `cuenta_id`, `fecha` (date Bogotá), `medio_pago` (`efectivo`/`nequi`/`daviplata`/`transferencia`), `total`, `origen` (`caja`/`pedido`/`b2b`/`encargo`/`encargo_abono`/`fiado_pago`), `referencia_id`, `descripcion`, `nota`, `registrado_por`, `creado_en` | Sí |
+| `venta_items` | `id`, `cuenta_id`, `venta_id`, `producto_id`, `cantidad`, `precio_unitario`, `costo_unitario` (foto del costo al momento de la venta) | Sí |
+| `gastos` | `id`, `cuenta_id`, `fecha`, `categoria` (`insumos`/`gas`/`arriendo`/`sueldos`/`otros`), `descripcion`, `monto`, `medio_pago`, `registrado_por`, `creado_en` | Sí |
+| `fiados` | `id`, `cuenta_id`, `cliente_nombre`, `whatsapp`, `monto`, `fecha`, `estado` (`pendiente`/`pagado`), `nota`, `registrado_por`, `creado_en`, `actualizado_en` | Sí |
+| `fiado_abonos` | `id`, `cuenta_id`, `fiado_id`, `monto`, `medio_pago`, `fecha`, `venta_id`, `registrado_por`, `creado_en` | Sí |
+
+**Reglas de caja:**
+
+- Semana = lunes a domingo en Bogotá.
+- `vendido` = suma de `ventas.total` de la semana.
+- `gastado` = suma de `gastos.monto` de la semana.
+- `disponible` = `vendido − gastado`.
+- `fiados por cobrar` = Σ(`monto − abonado`) de fiados pendientes (no entra en `vendido` hasta que se cobra).
+- Un fiado se crea como cuenta por cobrar. Cada abono genera una `venta` de origen `fiado_pago` y un registro en `fiado_abonos`; cuando el saldo llega a cero, el fiado pasa a `pagado`.
+- Los pedidos para recoger, entregas B2B y saldos de encargos generan su `venta` al entregarse. El abono de un encargo genera una `venta` de origen `encargo_abono` al crearse.
+- Al registrar un gasto, el servidor calcula el disponible de la semana antes del gasto. Si el gasto supera ese disponible, responde con una **alerta suave** (no bloquea): “Este gasto supera lo disponible de la semana…”.
+
+### 2.4 Clientes, consentimiento y campañas
+
+| Tabla | Campos principales | cuenta_id |
+|---|---|---|
+| `clientes` | `id`, `cuenta_id`, `nombre`, `whatsapp` (normalizado a `57XXXXXXXXXX`), `acepta_promociones` (bool), `fecha_consentimiento`, `fecha_baja`, `token_baja` (único, aleatorio), `creado_en`, `actualizado_en`. Único `(cuenta_id, whatsapp)` | Sí |
+| `campanas` | `id`, `cuenta_id`, `producto_id`, `texto` (plantilla, puede incluir `{nombre}`), `unidades_ofrecidas`, `cupos`, `cantidad_por_paquete`, `precio_paquete`, `precio_promocional_unidad`, `unidades_vendidas`, `creado_por`, `creado_en`, `actualizado_en` | Sí |
+| `campana_destinatarios` | `id`, `cuenta_id`, `campana_id`, `cliente_id`, `ya_enviado` (bool), `enviado_en`. Único `(campana_id, cliente_id)` | Sí |
+
+**Reglas de promociones:**
+
+- El formulario público solo crea clientes con `acepta_promociones = true`; la fecha de consentimiento la pone el servidor.
+- La baja se hace con un enlace único `/baja/{token_baja}` o manualmente desde la panadería. Nunca se incluyen clientes sin consentimiento ni dados de baja.
+- El sistema **no envía mensajes**: guarda la plantilla y, por cada destinatario, el frontend arma el enlace `https://wa.me/57...?text=...` con el mensaje personalizado y el enlace de baja. El panadero abre el chat y pulsa Enviar; luego marca manualmente “Ya envié”.
+- `{nombre}` se reemplaza por el primer nombre del cliente. El enlace de baja se agrega siempre al final del mensaje.
+- Límite recomendado configurable (`limite_campanas_dia`, por defecto 1). Si ya se generó una campaña hoy, se muestra un aviso suave; no se bloquea. Si hay más de 10 destinatarios, se advierte que se abrirán muchos chats.
+- `precio_promocional_unidad = precio_paquete / cantidad_por_paquete`. La utilidad del sobrante es `unidades_vendidas × (precio_promocional_unidad − costo_unitario_actual)`.
+
+### 2.5 Pedidos para recoger, B2B y encargos
+
+| Tabla | Campos principales | cuenta_id |
+|---|---|---|
+| `pedidos` | `id`, `cuenta_id`, `codigo` (`P-XXXX`), `cliente_nombre`, `cliente_whatsapp`, `fecha_recogida`, `hora_recogida`, `pago_estado` (`al_recoger`/`pagado`), `medio_pago`, `estado` (`pendiente`/`listo`/`entregado`/`cancelado`), `nota`, `total`, `origen` (`publico`/`mostrador`), `venta_id`, `creado_por`, `creado_en`, `actualizado_en`, `entregado_en`. Único `(cuenta_id, codigo)` | Sí |
+| `pedido_items` | `id`, `cuenta_id`, `pedido_id`, `producto_id`, `nombre_producto`, `cantidad`, `precio_unitario`, `costo_unitario` | Sí |
+| `pedidos_b2b` | `id`, `cuenta_id`, `cliente_nombre`, `tipo` (`cafe`/`fonda`/`oficina`/`iglesia`/`otro`), `contacto`, `whatsapp`, `nota`, `dias_semana` (`smallint[]`, 1=lunes…7=domingo), `hora_entrega`, `activo`, `creado_por`, `creado_en`, `actualizado_en` | Sí |
+| `pedidos_b2b_items` | `id`, `cuenta_id`, `pedido_b2b_id`, `producto_id`, `cantidad`, `precio_unitario` | Sí |
+| `entregas_b2b` | `id`, `cuenta_id`, `pedido_b2b_id`, `fecha`, `estado` (`programada`/`entregada`/`omitida`), `pago_estado` (`pendiente`/`pagada`), `total`, `venta_id`, `entregado_en`, `creado_en`, `actualizado_en`. Único `(pedido_b2b_id, fecha)` | Sí |
+| `entrega_b2b_items` | `id`, `cuenta_id`, `entrega_b2b_id`, `producto_id`, `nombre_producto`, `cantidad`, `precio_unitario`, `costo_unitario` | Sí |
+| `encargos` | `id`, `cuenta_id`, `cliente_nombre`, `cliente_whatsapp`, `descripcion`, `fecha_entrega`, `hora_entrega`, `valor`, `abono`, `costo_estimado`, `estado` (`pendiente`/`listo`/`entregado`/`cancelado`), `nota`, `venta_abono_id`, `venta_saldo_id`, `registrado_por`, `creado_en`, `actualizado_en`, `entregado_en` | Sí |
+
+**Reglas:**
+
+- **Pedidos:** el cliente arma el pedido desde `/r/{cuenta_id}` (o el panadero desde el mostrador). El servidor valida productos activos de esa cuenta y toma los precios de la base; nunca confía en precios del cliente. Al marcar `entregado`, si el pedido estaba “paga al recoger” se pide el medio de pago y se crea la venta (`origen = pedido`). Si ya estaba pagado, se usa el medio declarado. El pedido se puede marcar `listo`, `entregado` o `cancelado`.
+- **B2B:** cada fila de `pedidos_b2b` es un cliente fijo con su pedido recurrente. Al consultar una semana, el servidor genera de forma idempotente las entregas que faltan según `dias_semana` (una entrega por plan y fecha). Si el plan se edita o pausa, se eliminan las entregas futuras aún `programada` y se regeneran al consultar. Marcar `entregada` crea la venta (`origen = b2b`) una sola vez. `pago_estado` es manual por entrega.
+- **Encargos:** el abono se registra como venta al crear el encargo; al entregar se registra el saldo (`valor − abono`) como venta (`origen = encargo`) si es mayor que cero. Un encargo con abono no se puede cancelar desde la app (evita descuadrar caja). Los recordatorios se calculan con la fecha de entrega y se muestran en Inicio y en Encargos.
+
+### 2.6 Meta, cobro y auditoría
+
+| Tabla | Campos principales | cuenta_id |
+|---|---|---|
+| `metas_semanales` | `id`, `cuenta_id`, `semana_inicio` (lunes), `tipo` (`ventas`/`utilidad`), `monto`, `actualizado_por`, `creado_en`, `actualizado_en`. Único `(cuenta_id, semana_inicio)` | Sí |
+| `cobros_mensuales` | `id`, `cuenta_id`, `periodo`, `infraestructura_cop`, `mantenimiento_aplica`, `mantenimiento_cop`, `utilidad_atribuible_cop`, `porcentaje_variable`, `tope_variable_cop`, `cargo_variable_cop`, `total_cop`, `estado_pago` (`pagado`/`debe`), `fecha_pago`, `notas`, `actualizado_por`, `actualizado_en`. Único `(cuenta_id, periodo)` | Sí |
+| `auditoria` | `id` (bigserial), `cuenta_id` (nulo en acciones globales del superadmin), `usuario_id`, `usuario_nombre`, `usuario_rol`, `categoria`, `accion`, `entidad`, `entidad_id`, `descripcion`, `datos` (jsonb), `creado_en` | Nulo solo en acciones globales |
+
+**Cobro (reglas, sin pasarela):**
+
+1. **Infraestructura:** se registra el costo real del mes (COP; opcionalmente USD y tasa). Se reparte en partes iguales entre las cuentas con estado `activa`. Una cuenta pausada no paga infraestructura ese mes.
+2. **Mantenimiento:** `mantenimiento_cop` (entre 200.000 y 300.000; por defecto 250.000) se incluye cada 4 meses contados desde el mes de creación de la cuenta (meses 4, 8, 12…; no se cobra el mes de alta).
+3. **Cargo variable:** `min(tope, max(0, utilidad_atribuible) × porcentaje / 100)`, con 20 % y tope de 200.000 COP por defecto.
+4. **Estado manual:** el superadmin marca `pagado` o `debe` por cuenta y mes. El dueño ve su reporte en “Mi cobro”.
+
+### 2.7 Utilidad atribuible (solo lo que está en la lista)
+
+Para un periodo mensual (`YYYY-MM`, fechas en Bogotá):
+
+| Rubro | Fórmula | Universo |
+|---|---|---|
+| Sobrantes | `unidades_vendidas × (precio_promocional_unidad − costo_unitario_actual)` | Campañas creadas en el mes |
+| Pedidos para recoger | `total − Σ(cantidad × costo_unitario)` | Pedidos `entregado` con `entregado_en` en el mes |
+| Clientes fijos B2B | `Σ(cantidad × (precio_unitario − costo_unitario))` | Ventas `origen = b2b` con `fecha` en el mes |
+| Encargos entregados | `valor − costo_estimado` | Encargos `entregado` con `entregado_en` en el mes |
+| Margen corregido | `(margen_nuevo − margen_anterior) × unidades vendidas después del cambio` | Cambios de precio con `motivo = correccion_margen` hechos en el mes; unidades en ventas del mismo mes con `creado_en` posterior al cambio y anterior al siguiente cambio de precio del producto |
+
+- `utilidad_atribuible = A + B + C + D + E` (puede ser negativa; el cargo variable usa `max(0, …)`).
+- No se incluye nada distinto a esos cinco rubros. No se afirma que “la panadería ganó más gracias al software”.
+- La pantalla de Utilidad atribuible muestra los cinco valores, el total, el 20 % y el tope.
+
+## 3. Pantallas del MVP
+
+### Públicas (sin sesión)
+
+| Ruta | Pantalla | Qué hace |
+|---|---|---|
+| `/login` | Ingreso | Email y contraseña. En modo local muestra accesos de demostración. |
+| `/r/:cuentaId` | Página de la panadería | Dos pestañas: **Hacer pedido** (menú, cantidades, nombre, WhatsApp, fecha/hora, pago al recoger o ya pagó) y **Recibir promociones** (nombre, WhatsApp, casilla obligatoria de consentimiento). No muestra el nombre de la panadería en la URL. |
+| `/baja/:token` | Baja de promociones | Confirma la baja con un clic usando el enlace personal del mensaje. |
+
+### Superadmin
+
+| Ruta | Pantalla | Qué hace |
+|---|---|---|
+| `/admin` | Panaderías | Lista de cuentas con estado, dueño, métricas básicas. Alta de cuenta (genera `cuenta_id`, usuario dueño, contraseña temporal, URL y QR descargable). Pausar, reactivar, eliminar (irreversible) y generar nueva contraseña temporal del dueño. |
+| `/admin/cobro` | Cobro e infraestructura | Periodo mensual, registro del costo real de Amplify, reparto entre cuentas activas, generación del reporte, utilidad atribuible, mantenimiento, cargo variable, estado manual pagó/debe. |
+
+### Panadería (rol dueño; el ayudante ve un subconjunto)
+
+| Ruta | Pantalla | Qué hace |
+|---|---|---|
+| `/app` | Inicio | Saludo, plata de la semana, meta, pedidos/encargos/entregas B2B de hoy, alertas de margen y utilidad atribuible del mes. |
+| `/app/caja` | Caja de la semana | Semana navegable, vendido/gastado/disponible/fiados, ventas por medio de pago, movimientos, registrar venta y gasto, fiados y abonos, exportar Excel (CSV) y corte PDF. |
+| `/app/pedidos` | Pedidos para recoger | Cola de pedidos (pendiente, listo, entregado), pago al recoger o ya pagó, nuevo pedido de mostrador, entrega y cobro. |
+| `/app/encargos` | Encargos | Tortas, roscones y otros: fecha de entrega, abono, saldo, recordatorios, estados y entrega. |
+| `/app/b2b` | Clientes fijos | Planes recurrentes por día/hora y lista de entregas de la semana con estado de pago. |
+| `/app/clientes` | Clientes del barrio | QR y URL de la cuenta, lista de clientes con consentimiento, búsqueda, baja/reactivación manual. |
+| `/app/promociones` | Promociones de sobrante | Historial, límite diario recomendado y asistente: mensaje → destinatarios → enlaces wa.me. |
+| `/app/promociones/:id` | Detalle de campaña | Enlaces por cliente, check manual “Ya envié”, avisos por volumen y cierre de sobrante con unidades vendidas. |
+| `/app/costos` | Costos y precios | Productos con costo, precio, margen $ y %, alertas; insumos con precio por kilo/litro/unidad. |
+| `/app/costos/producto/:id` | Editar producto | Receta por gramos/ml/unidades, gas/horno, precio, margen en vivo, motivo de cambio de precio. |
+| `/app/margen` | Reporte de margen | Productos ordenados por prioridad de revisión (pérdida, margen bajo, sin receta, saludables): precio, costo, margen $ y %, filtros y resumen. Cada fila enlaza a editar el producto. |
+| `/app/utilidad` | Utilidad atribuible | Los cinco rubros, total, 20 %, tope y cargo variable del mes. |
+| `/app/meta` | Meta semanal | Meta de ventas o de utilidad de caja, con avance real de la semana. |
+| `/app/cobro` | Mi cobro | Reportes mensuales generados por el superadmin y estado de pago. |
+| `/app/equipo` | Equipo | Usuarios de la panadería; el dueño crea ayudantes con contraseña temporal y puede activarlos/desactivarlos. |
+| `/app/auditoria` | Turnos y auditoría | Quién registró ventas, gastos, cambios de precio, campañas y demás, agrupado por día y filtrable por categoría y rango de fechas. |
+
+### Navegación móvil
+
+- Barra inferior con **Inicio, Caja, Pedidos, Clientes** y **Más** (hoja con todos los módulos agrupados).
+- En escritorio, barra lateral fija.
+- Formularios en hojas inferiores (bottom sheets) o páginas completas; botones grandes para el mostrador.
+
+## 4. Cómo se filtra cada consulta por cuenta
+
+### 4.1 Identidad y contexto
+
+```
+Request → middleware de autenticación
+  ├─ Cookie ymro_session (modo local): hash SHA-256 → sesiones_locales → usuarios
+  └─ Authorization: Bearer <idToken> (AWS): verifica JWT de Cognito → usuarios.cognito_sub
+→ ctx = { usuarioId, cuentaId, rol, nombre, email }
+```
+
+- `cuentaId` sale **solo** de `usuarios.cuenta_id` (nunca de `req.body`, `req.query` ni `req.params`).
+- Si el usuario está inactivo, o su cuenta está `pausada`/`eliminada`, el middleware responde 401/403.
+- `requireDueno` y `requireSuperadmin` se aplican por ruta. El superadmin no tiene `cuentaId` y no puede llamar a los endpoints de negocio.
+
+### 4.2 Patrón obligatorio en SQL
+
+Toda consulta de negocio usa el `cuentaId` del contexto como primer parámetro:
+
+```sql
+-- Lectura
+SELECT * FROM productos WHERE cuenta_id = $1 AND id = $2;
+
+-- Actualización
+UPDATE productos SET precio_venta = $3, actualizado_en = now()
+WHERE cuenta_id = $1 AND id = $2 RETURNING *;
+
+-- Hijos: siempre con cuenta_id también
+SELECT * FROM receta_items WHERE cuenta_id = $1 AND producto_id = $2;
+
+-- Inserción: el cuenta_id lo pone el servidor
+INSERT INTO gastos (cuenta_id, fecha, categoria, descripcion, monto, registrado_por)
+VALUES ($1, $2, $3, $4, $5, $6) RETURNING *;
+```
+
+- Los `JOIN` de negocio incluyen `cuenta_id` en ambos lados: `ON vi.venta_id = v.id AND vi.cuenta_id = v.cuenta_id`.
+- Las llaves foráneas compuestas `(cuenta_id, producto_id) → productos(cuenta_id, id)` impiden que una receta, venta o entrega apunte a un producto de otra panadería aunque hubiera un error de código.
+- Los IDs recibidos del cliente se buscan siempre con `WHERE cuenta_id = $1 AND id = ANY($2)`; si algún ID no pertenece a la cuenta, la operación completa se rechaza.
+- Los reportes agregados (`margen`, `utilidad`, `caja`, `inicio`, `cobro`) filtran por `cuenta_id = $1` en cada subconsulta.
+- Las operaciones que tocan varias tablas (entrega de pedido, abono de fiado, entrega B2B, alta de cuenta, generación de cobros) corren en una transacción.
+
+### 4.3 Endpoints públicos `/r/{cuenta_id}`
+
+El `cuenta_id` de la URL identifica la panadería, pero el endpoint solo puede:
+
+| Método y ruta | Permitido | Campos expuestos / validados |
+|---|---|---|
+| `GET /api/public/cuentas/:cuentaId` | Leer datos mínimos de la cuenta y su menú | `cuenta.id`, `cuenta.nombre`, `cuenta.activa`, productos activos con `id`, `nombre`, `categoria`, `precio_venta`. Nada de costos, recetas, clientes, ventas, caja, campañas ni configuración. |
+| `POST /api/public/cuentas/:cuentaId/clientes` | Crear un cliente | Solo `nombre`, `whatsapp`, `acepta_promociones` (debe ser `true`). El servidor normaliza el teléfono, guarda `fecha_consentimiento = now()` y genera `token_baja`. No devuelve la lista ni datos de otros clientes. |
+| `POST /api/public/cuentas/:cuentaId/pedidos` | Crear un pedido | Solo ítems con productos activos de esa cuenta; el servidor toma precios y costos de la base. No permite leer pedidos ni ventas. |
+| `GET /api/public/baja/:token` | Consultar el token de baja | Devuelve solo el nombre de la panadería y si ya está dado de baja. |
+| `POST /api/public/baja/:token` | Dar de baja | Marca `acepta_promociones = false` y `fecha_baja = now()`. No devuelve datos del cliente. |
+
+Si la cuenta está pausada o eliminada, los endpoints públicos responden 404/403 con un mensaje genérico (“Esta panadería no está recibiendo pedidos por ahora”).
+
+### 4.4 Matriz de permisos
+
+| Módulo / acción | Dueño | Ayudante | Superadmin |
+|---|---|---|---|
+| Inicio, Caja, Fiados, Pedidos, Encargos, B2B | Sí | Sí | No |
+| Ver catálogo (sin costos) y clientes (sin campañas) | Sí | Sí | No |
+| Costos, recetas, insumos, cambiar precios, margen | Sí | No | No |
+| Campañas y baja/reactivación de clientes | Sí | No | No |
+| Utilidad atribuible, meta, cobro, equipo, auditoría | Sí | No | No |
+| Cuentas, pausa/eliminación, costo de infraestructura y cobros | No | No | Sí |
+
+La UI oculta lo que no corresponde y **la API lo vuelve a verificar** en cada ruta.
+
+### 4.5 Auditoría
+
+Cada mutación relevante escribe en `auditoria` dentro de la misma transacción, con `cuenta_id` del contexto, usuario, rol, categoría (`ventas`, `gastos`, `precios`, `campanas`, `clientes`, `pedidos`, `b2b`, `encargos`, `meta`, `equipo`, `config`, `fiados`, `cuenta`) y una descripción legible. Las acciones del formulario público se registran con usuario “Formulario público”.
+
+## 5. Arquitectura de despliegue
+
+```
+Navegador / celular
+   │  HTTPS
+   ▼
+AWS Amplify Hosting (React estático, SPA)  ──  Cognito User Pool (login)
+   │  Authorization: Bearer <idToken>
+   ▼
+Lambda "api" (Express + serverless-http)  ──  PostgreSQL gestionado (pg)
+   │                                              ▲
+   └── Function URL (HTTPS)                       └── schema.sql + seeds
+```
+
+- `amplify/backend.ts` define el backend Gen 2 con `amplify/auth/resource.ts` (Cognito, login por email) y `amplify/functions/api/resource.ts` + `handler.ts` (función `api` que reutiliza `server/src/lambda.ts`). `backend.ts` le pasa los IDs de Cognito, le concede los permisos de administración de usuarios y crea la Function URL pública con CORS; exporta `custom.api_url` en `amplify_outputs.json`. `amplify.yml` despliega el backend y compila el frontend con `VITE_AUTH_MODE=cognito`.
+- La función recibe `DATABASE_URL` como secreto de Amplify, `AUTH_MODE=cognito`, `COGNITO_USER_POOL_ID` y `COGNITO_CLIENT_ID`.
+- El frontend lee `amplify_outputs.json` (generado por Amplify) para configurar Cognito y la URL de la API. En local se usa el stub incluido y `VITE_AUTH_MODE=local`.
+- La URL pública del QR se toma de `VITE_PUBLIC_APP_URL` si está definida; si no, de `window.location.origin`. En Amplify es la URL `*.amplifyapp.com` de la rama. No hay dominio propio.
+- No se aprovisiona Aurora dentro de CDK en este MVP para no sumar NAT Gateway ni capacidad mínima fija; `DATABASE_URL` apunta a un PostgreSQL gestionado (RDS público con SSL, Neon, Supabase u otro). El esquema y el adaptador son los mismos. El README explica cómo dejarlo listo.
+- Plan de Amplify: Basic (0 USD) mientras se desarrolla; Pro (~20 USD/mes) con 1–2 panaderías activas; Pro Plus (~45 USD/mes) si hay 4 o más y el Pro no alcanza. El superadmin registra el valor real facturado cada mes; nunca un monto fijo inventado.
+
+## 6. Fuera de alcance del MVP
+
+Dominio propio, app nativa, WhatsApp Business API o envío automático, facturación electrónica/DIAN, códigos de barras, domicilios con mapa, pasarela de pagos, base por panadería y microservicios.
