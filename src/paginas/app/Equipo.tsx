@@ -15,7 +15,6 @@ import {
   UserRoundX,
 } from 'lucide-react';
 import { api, mensajeError } from '../../lib/api';
-import { useAuth } from '../../lib/auth';
 import { fechaCorta } from '../../lib/fechas';
 import { useTitulo, copiarTexto } from '../../lib/hooks';
 import { iniciales } from '../../lib/formato';
@@ -245,7 +244,6 @@ function HojaNuevoAyudante({
 }) {
   const toast = useToast();
   const qc = useQueryClient();
-  const { modo } = useAuth();
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -363,9 +361,8 @@ function HojaNuevoAyudante({
         </Campo>
 
         <Alerta tipo="info">
-          {modo === 'cognito'
-            ? 'Al primer ingreso, el ayudante deberá cambiar su contraseña temporal. Verás la contraseña una sola vez al crearlo, así que cópiala y compártela.'
-            : 'Verás la contraseña una sola vez al crear el ayudante, así que cópiala y compártela. Podrás desactivarlo cuando quieras.'}
+          Verás la contraseña una sola vez al crear el ayudante, así que cópiala y compártela. Podrás desactivarlo cuando
+          quieras.
         </Alerta>
       </form>
     </Hoja>
@@ -375,7 +372,6 @@ function HojaNuevoAyudante({
 /* ===================== Hoja: credenciales del ayudante ===================== */
 function HojaCredenciales({ datos, onCerrar }: { datos: Credenciales; onCerrar: () => void }) {
   const toast = useToast();
-  const { modo } = useAuth();
 
   const copiar = async () => {
     const texto = `Correo: ${datos.email}\nContraseña: ${datos.password}`;
@@ -424,10 +420,8 @@ function HojaCredenciales({ datos, onCerrar }: { datos: Credenciales; onCerrar: 
       </div>
 
       <Alerta tipo="aviso">
-        Esta contraseña no se volverá a mostrar. Cópiala ahora y mándasela al ayudante por un medio seguro.{' '}
-        {modo === 'cognito'
-          ? 'La primera vez que entre, la aplicación le pedirá cambiarla.'
-          : 'Si la olvida, puedes crearle un usuario nuevo o pedirle a YMRO-FLOUR que la restablezca.'}
+        Esta contraseña no se volverá a mostrar. Cópiala ahora y mándasela al ayudante por un medio seguro. Si la olvida,
+        puedes crearle un usuario nuevo o pedirle a YMRO-FLOUR que la restablezca.
       </Alerta>
     </Hoja>
   );

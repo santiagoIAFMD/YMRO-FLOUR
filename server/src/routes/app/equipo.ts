@@ -80,7 +80,7 @@ export function rutasEquipo(db: BaseDatos): Router {
       if (!objetivo) throw notFound('No encontramos ese usuario en tu panadería.');
       if (objetivo.id === ctx.usuarioId) throw badRequest('No puedes desactivar tu propio usuario.');
       if (objetivo.rol !== 'ayudante') throw forbidden('Solo puedes activar o desactivar usuarios ayudantes.');
-      if (Boolean(objetivo.activo) === activo) return { usuario: mapearUsuario(objetivo), cambio: false, cognitoSub: objetivo.cognito_sub ?? null };
+      if (Boolean(objetivo.activo) === activo) return { usuario: mapearUsuario(objetivo), cambio: false, authUserId: objetivo.auth_user_id ?? null };
       const [actualizado] = await tx.query(
         'UPDATE usuarios SET activo = $3 WHERE cuenta_id = $1 AND id = $2 RETURNING *',
         [ctx.cuentaId, param(req, 'id'), activo],
@@ -95,10 +95,10 @@ export function rutasEquipo(db: BaseDatos): Router {
         entidadId: objetivo.id,
         descripcion: `${activo ? 'Reactivó' : 'Desactivó'} al ayudante ${objetivo.nombre} (${objetivo.email}).`,
       });
-      return { usuario: mapearUsuario(actualizado), cambio: true, cognitoSub: actualizado.cognito_sub ?? null };
+      return { usuario: mapearUsuario(actualizado), cambio: true, authUserId: actualizado.auth_user_id ?? null };
     });
     if (resultado.cambio) {
-      await cambiarEstadoIdentidad(resultado.cognitoSub, activo);
+      await cambiarEstadoIdentidad(resultado.authUserId, activo);
     }
     res.json({ usuario: resultado.usuario });
   });

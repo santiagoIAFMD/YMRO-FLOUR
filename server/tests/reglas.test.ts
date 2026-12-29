@@ -80,7 +80,7 @@ test('identificadores generados: formato seguro y sin ambigüedad', () => {
   assert.match(codigo, /^P-[A-Z2-9]{4}$/);
 });
 
-test('contraseña temporal: siempre cumple la política de Cognito', () => {
+test('contraseña temporal: siempre cumple la política de contraseñas', () => {
   for (let i = 0; i < 500; i++) {
     const password = generarPasswordTemporal();
     assert.ok(password.length >= 10, `demasiado corta: ${password}`);

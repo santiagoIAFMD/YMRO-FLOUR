@@ -29,7 +29,9 @@ CREATE TABLE IF NOT EXISTS configuracion_cuenta (
 CREATE TABLE IF NOT EXISTS usuarios (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   cuenta_id text REFERENCES cuentas(id) ON DELETE CASCADE,
-  cognito_sub text UNIQUE,
+  -- Identificador del usuario en el servicio de identidad de Amplify Gen 3 (Better Auth).
+  -- Puede ser nulo mientras el usuario se aprovisiona en el primer ingreso.
+  auth_user_id text UNIQUE,
   email text NOT NULL,
   nombre text NOT NULL,
   rol text NOT NULL CHECK (rol IN ('superadmin', 'dueno', 'ayudante')),
@@ -39,13 +41,15 @@ CREATE TABLE IF NOT EXISTS usuarios (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS usuarios_email_uq ON usuarios (lower(email));
 
--- Solo modo local / demo. En AWS las contraseñas viven en Cognito.
+-- Hash scrypt de la contraseña. Se usa siempre (local y Gen 3): en Gen 3 el
+-- servicio de identidad de Amplify es la fuente principal y este hash es el
+-- respaldo para aprovisionar o sincronizar usuarios creados antes del despliegue.
 CREATE TABLE IF NOT EXISTS credenciales_locales (
   usuario_id uuid PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
   password_hash text NOT NULL
 );
 
--- Solo modo local / demo. En AWS la sesión es el JWT de Cognito.
+-- Sesiones del servidor (cookie httpOnly ymro_session). Aplica igual en local y en Gen 3.
 CREATE TABLE IF NOT EXISTS sesiones_locales (
   token_hash text PRIMARY KEY,
   usuario_id uuid NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,

@@ -1,8 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
-import fs from 'node:fs';
-import path from 'node:path';
 import type { BaseDatos } from './db/tipos';
-import { crearMiddlewareAuth, type ModoAuth } from './lib/auth';
+import { crearMiddlewareAuth, modoAuthDesdeEntorno, type ModoAuth } from './lib/auth';
 import { HttpError, notFound } from './lib/errores';
 import { rutasApp } from './routes/app';
 import { rutasAuth } from './routes/auth';
@@ -11,12 +9,14 @@ import { rutasSuperadmin } from './routes/superadmin';
 
 export interface OpcionesApp {
   modoAuth?: ModoAuth;
-  /** Carpeta con el build del frontend (dist). Si no existe, solo se sirve la API. */
-  distDir?: string;
 }
 
+/**
+ * API REST de YMRO-FLOUR. El frontend (Astro SSR) la monta en /api mediante un puente
+ * Fetch→Express; en desarrollo y pruebas también se puede escuchar directo con `npm run start`.
+ */
 export function crearApp(db: BaseDatos, opciones: OpcionesApp = {}) {
-  const modoAuth: ModoAuth = opciones.modoAuth ?? ((process.env.AUTH_MODE ?? 'local') === 'cognito' ? 'cognito' : 'local');
+  const modoAuth: ModoAuth = opciones.modoAuth ?? modoAuthDesdeEntorno();
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -39,17 +39,6 @@ export function crearApp(db: BaseDatos, opciones: OpcionesApp = {}) {
   app.use('/api/superadmin', rutasSuperadmin(db));
 
   app.use('/api', (_req, _res, next) => next(notFound('Este servicio no existe.')));
-
-  // Sirve el frontend compilado (en desarrollo lo sirve Vite y hace proxy de /api).
-  const distDir = opciones.distDir && fs.existsSync(path.join(opciones.distDir, 'index.html')) ? opciones.distDir : null;
-  if (distDir) {
-    app.use(express.static(distDir, { index: false, maxAge: '1h' }));
-    app.use((req, res, next) => {
-      if (req.method !== 'GET' && req.method !== 'HEAD') return next(notFound('Este servicio no existe.'));
-      res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
-  }
 
   // Manejador central de errores: mensajes claros en español, sin filtrar detalles internos.
   app.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {

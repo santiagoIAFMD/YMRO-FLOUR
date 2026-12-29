@@ -1,20 +1,8 @@
-import { fetchAuthSession } from 'aws-amplify/auth';
-import salidasAmplify from '../../amplify_outputs.json';
-
-/** 'local' usa la cookie de sesión del servidor; 'cognito' envía el token de Cognito como Bearer. */
-export const AUTH_MODE: 'local' | 'cognito' =
-  (import.meta.env.VITE_AUTH_MODE ?? 'local') === 'cognito' ? 'cognito' : 'local';
-
 /**
- * En local la API vive en el mismo origen (/api). En AWS puede estar en una Function URL aparte:
- * se toma VITE_API_URL o, si no está, `custom.api_url` de amplify_outputs.json.
+ * Cliente HTTP del frontend. La API vive en el mismo origen que la página (`/api`),
+ * tanto en desarrollo (Astro) como en Amplify Gen 3 (ruta SSR que monta Express).
+ * La sesión viaja en la cookie httpOnly `ymro_session`.
  */
-function baseApi(): string {
-  const configurada = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
-  const deAmplify = (salidasAmplify as { custom?: { api_url?: string } })?.custom?.api_url ?? '';
-  return (configurada || deAmplify).replace(/\/+$/, '');
-}
-
 export class ApiError extends Error {
   status: number;
   codigo: string | null;
@@ -23,17 +11,6 @@ export class ApiError extends Error {
     this.name = 'ApiError';
     this.status = status;
     this.codigo = codigo;
-  }
-}
-
-async function cabecerasAuth(): Promise<Record<string, string>> {
-  if (AUTH_MODE !== 'cognito') return {};
-  try {
-    const sesion = await fetchAuthSession();
-    const token = sesion.tokens?.idToken?.toString();
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  } catch {
-    return {};
   }
 }
 
@@ -52,7 +29,7 @@ interface OpcionesPeticion {
 }
 
 export async function pedirApi<T>(ruta: string, opciones: OpcionesPeticion = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json', ...(await cabecerasAuth()) };
+  const headers: Record<string, string> = { Accept: 'application/json' };
   const method = opciones.method ?? 'GET';
   let body: string | undefined;
   if (opciones.body !== undefined) {
@@ -61,11 +38,11 @@ export async function pedirApi<T>(ruta: string, opciones: OpcionesPeticion = {})
   }
   let res: Response;
   try {
-    res = await fetch(`${baseApi()}/api${ruta}`, {
+    res = await fetch(`/api${ruta}`, {
       method,
       headers,
       body,
-      credentials: AUTH_MODE === 'cognito' ? 'omit' : 'include',
+      credentials: 'include',
     });
   } catch {
     throw new ApiError(0, 'No pudimos conectarnos con el servidor. Revisa tu conexión e inténtalo de nuevo.', 'SIN_CONEXION');
@@ -99,11 +76,7 @@ export const api = {
 
 /** Descarga un archivo (por ejemplo el corte CSV) respetando la sesión actual. */
 export async function descargarArchivo(ruta: string, nombre: string): Promise<void> {
-  const headers: Record<string, string> = { ...(await cabecerasAuth()) };
-  const res = await fetch(`${baseApi()}/api${ruta}`, {
-    headers,
-    credentials: AUTH_MODE === 'cognito' ? 'omit' : 'include',
-  });
+  const res = await fetch(`/api${ruta}`, { credentials: 'include' });
   if (!res.ok) {
     let mensaje = 'No se pudo descargar el archivo.';
     try {

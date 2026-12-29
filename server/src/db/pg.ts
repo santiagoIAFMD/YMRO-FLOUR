@@ -19,6 +19,15 @@ export function crearBasePg(opciones: OpcionesPg): BaseDatos {
     connectionTimeoutMillis: 10000,
   });
 
+  return crearBasePgPool(pool);
+}
+
+/**
+ * Envuelve un pool de `pg` ya configurado como BaseDatos.
+ * En Amplify Gen 3 el pool se crea con `createDatabaseConnector().pgConfig()`, que
+ * renueva el token de AWS Sign-In por cada conexión nueva.
+ */
+export function crearBasePgPool(pool: pg.Pool): BaseDatos {
   const q: Consultable = {
     async query<T = Registro>(texto: string, params?: unknown[]): Promise<T[]> {
       const res = await pool.query(texto, params as any[]);

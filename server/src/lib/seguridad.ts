@@ -25,7 +25,8 @@ export function generarTokenBaja(): string {
 export function generarPasswordTemporal(): string {
   // Todas las palabras tienen al menos 5 letras (sin tildes ni eñes para que sean
   // fáciles de dictar y digitar) y el resultado siempre tiene 10 caracteres o más,
-  // con mayúscula, minúscula, número y símbolo: cumple la política de Cognito.
+  // con mayúscula, minúscula, número y símbolo: cumple la política de contraseñas
+  // del servicio de identidad de Amplify Gen 3 (mínimo 8 caracteres).
   const palabras = ['Horno', 'MasaMadre', 'Trigo', 'Queso', 'Panela', 'Cafecito', 'Bunuelo', 'Arequipe', 'Mogolla', 'Canela', 'Guayaba'];
   const palabra = palabras[crypto.randomInt(palabras.length)];
   const numero = crypto.randomInt(1000, 10000);

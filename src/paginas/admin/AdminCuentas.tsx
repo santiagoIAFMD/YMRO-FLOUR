@@ -18,7 +18,6 @@ import {
   Users,
 } from 'lucide-react';
 import { api, mensajeError, urlPublicaPanaderia } from '../../lib/api';
-import { useAuth } from '../../lib/auth';
 import { fechaCorta } from '../../lib/fechas';
 import { useTitulo, copiarTexto } from '../../lib/hooks';
 import { pesos } from '../../lib/formato';
@@ -610,7 +609,6 @@ function HojaNuevaCuenta({
 /* ===================== Hoja: credenciales de la cuenta ===================== */
 function HojaCredencialesCuenta({ datos, onCerrar }: { datos: CredencialesCuenta; onCerrar: () => void }) {
   const toast = useToast();
-  const { modo } = useAuth();
   const url = urlPublicaPanaderia(datos.cuentaId);
 
   const copiar = async () => {
@@ -684,10 +682,8 @@ function HojaCredencialesCuenta({ datos, onCerrar }: { datos: CredencialesCuenta
       </div>
 
       <Alerta tipo="aviso">
-        Esta contraseña no se volverá a mostrar. Cópiala ahora y mándasela al dueño/a por un medio seguro.{' '}
-        {modo === 'cognito'
-          ? 'La primera vez que entre, la aplicación le pedirá cambiarla.'
-          : 'Si la olvida, puedes generar una nueva desde esta misma pantalla.'}
+        Esta contraseña no se volverá a mostrar. Cópiala ahora y mándasela al dueño/a por un medio seguro. Si la olvida,
+        puedes generar una nueva desde esta misma pantalla.
       </Alerta>
 
       <div className="mas-pequeno texto-2" style={{ lineHeight: 1.5 }}>

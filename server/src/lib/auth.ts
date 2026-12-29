@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import { CognitoJwtVerifier } from 'aws-jwt-verify';
 import type { Consultable } from '../db/tipos';
 import { forbidden, unauthorized } from './errores';
 import { hashToken } from './seguridad';
@@ -27,7 +26,17 @@ declare global {
   }
 }
 
-export type ModoAuth = 'local' | 'cognito';
+/**
+ * - `local`: desarrollo y pruebas con PGlite; la contraseña se valida contra el hash scrypt local.
+ * - `gen3`: despliegue en Amplify Gen 3; las credenciales se validan contra el servicio de
+ *   identidad del backend (Better Auth) y, como respaldo, contra el hash scrypt local.
+ * En ambos modos la sesión de la app es la cookie httpOnly `ymro_session` emitida por el servidor.
+ */
+export type ModoAuth = 'local' | 'gen3';
+
+export function modoAuthDesdeEntorno(): ModoAuth {
+  return process.env.AUTH_MODE === 'gen3' ? 'gen3' : 'local';
+}
 
 export function leerCookie(req: Request, nombre: string): string | null {
   const cabecera = req.headers.cookie;
@@ -89,22 +98,12 @@ export function opcionesCookieSesion(expira: Date, secure: boolean) {
   };
 }
 
-export function crearMiddlewareAuth(db: Consultable, modo: ModoAuth) {
-  let verificador: ReturnType<typeof CognitoJwtVerifier.create> | null = null;
-
-  function obtenerVerificador() {
-    if (!verificador) {
-      const userPoolId = process.env.COGNITO_USER_POOL_ID;
-      const clientId = process.env.COGNITO_CLIENT_ID;
-      if (!userPoolId || !clientId) {
-        throw new Error('Faltan COGNITO_USER_POOL_ID o COGNITO_CLIENT_ID para validar la sesión.');
-      }
-      verificador = CognitoJwtVerifier.create({ userPoolId, tokenUse: 'id', clientId });
-    }
-    return verificador;
-  }
-
-  async function cargarUsuarioLocal(req: Request): Promise<UsuarioSesion | null> {
+/**
+ * Carga el usuario de la sesión a partir de la cookie httpOnly.
+ * No importa el modo de autenticación: la sesión siempre vive en `sesiones_locales`.
+ */
+export function crearMiddlewareAuth(db: Consultable, _modo?: ModoAuth) {
+  async function cargarUsuario(req: Request): Promise<UsuarioSesion | null> {
     const token = leerCookie(req, COOKIE_SESION);
     if (!token) return null;
     const [fila] = await db.query(
@@ -120,34 +119,9 @@ export function crearMiddlewareAuth(db: Consultable, modo: ModoAuth) {
     return filaAUsuario(fila);
   }
 
-  async function cargarUsuarioCognito(req: Request): Promise<UsuarioSesion | null> {
-    const cabecera = req.headers.authorization;
-    if (!cabecera || !cabecera.startsWith('Bearer ')) return null;
-    const token = cabecera.slice(7).trim();
-    if (!token) return null;
-    let payload: Record<string, any>;
+  return async function cargarUsuarioMiddleware(req: Request, _res: Response, next: NextFunction) {
     try {
-      payload = (await obtenerVerificador().verify(token)) as Record<string, any>;
-    } catch {
-      return null;
-    }
-    const sub = String(payload.sub ?? '');
-    if (!sub) return null;
-    const [fila] = await db.query(
-      `SELECT u.id, u.cuenta_id, u.nombre, u.email, u.rol, u.activo,
-              c.nombre AS cuenta_nombre, c.estado AS cuenta_estado
-       FROM usuarios u
-       LEFT JOIN cuentas c ON c.id = u.cuenta_id
-       WHERE u.cognito_sub = $1`,
-      [sub],
-    );
-    if (!fila || !fila.activo) return null;
-    return filaAUsuario(fila);
-  }
-
-  return async function cargarUsuario(req: Request, _res: Response, next: NextFunction) {
-    try {
-      req.usuario = modo === 'cognito' ? await cargarUsuarioCognito(req) : await cargarUsuarioLocal(req);
+      req.usuario = await cargarUsuario(req);
       next();
     } catch (error) {
       next(error);

@@ -2,7 +2,7 @@
 
 Aplicación web responsive para panaderías de barrio en Colombia. Una sola aplicación y una sola base de datos PostgreSQL para varias panaderías, con la información de cada una **aislada por `cuenta_id`**.
 
-> Documento de diseño aprobado: [`docs/ARQUITECTURA-MVP.md`](docs/ARQUITECTURA-MVP.md) (modelo de datos, pantallas, reglas de filtrado por cuenta y arquitectura de despliegue).
+> Documento de diseño: [`docs/ARQUITECTURA-MVP.md`](docs/ARQUITECTURA-MVP.md) (modelo de datos, pantallas, reglas de filtrado por cuenta y arquitectura de despliegue).
 
 ## Qué incluye
 
@@ -27,9 +27,11 @@ Aplicación web responsive para panaderías de barrio en Colombia. Una sola apli
 
 ## Tecnología
 
-- **Frontend:** React 19, Vite 8, TypeScript, React Router 7, TanStack Query, `lucide-react`, `qrcode.react`, `aws-amplify` (solo en modo Cognito). CSS propio (sin librería de UI) con Fuentes Fraunces y Manrope.
-- **Backend:** Node.js + Express 5 + TypeScript. En local usa **PGlite** (PostgreSQL embebido en `server/data/ymro-flour`, no requiere Docker ni psql). En producción usa `pg` contra un PostgreSQL gestionado y se empaqueta como función Lambda con `serverless-http`.
-- **AWS:** El frontend se publica en **AWS Amplify Gen 3** (`amplify.jsonc`). El backend previsto es Cognito (login por correo) + una función Lambda (`amplify/functions/api`) con Function URL (definida en `amplify/` para Amplify Gen 2 o desplegable con SAM) contra PostgreSQL gestionado.
+- **Aplicación:** [Astro 7](https://astro.build) en modo servidor (`output: "server"`) con el adaptador oficial `@aws-amplifygen3/adapter-astro`. Astro atiende todas las rutas en el mismo origen: las páginas entregan el cascarón HTML con React 19 (React Router 7, TanStack Query, `lucide-react`, `qrcode.react`, CSS propio con Fuentes Fraunces y Manrope) y `src/pages/api/[...ruta].ts` atiende `/api/*`.
+- **API:** el mismo backend Express 5 + TypeScript de siempre (`server/src/`), montado dentro de la ruta SSR de Astro mediante un puente local Fetch→Express. No hay Lambda, Function URL, CORS ni JWT de Cognito: navegador y API comparten origen (`https://<url-de-amplify>`), y la sesión es la cookie `httpOnly` `ymro_session`.
+- **Base de datos:** en local/pruebas usa **PGlite** (PostgreSQL embebido en `server/data/ymro-flour`, sin Docker ni psql). En AWS Amplify Gen 3 usa el **PostgreSQL gestionado** del backend con `@aws-amplifygen3/db-js` (`createDatabaseConnector().pgConfig()`) y `pg`.
+- **Autenticación:** en AWS la identidad la administra **Better Auth** del backend Gen 3 (correo + contraseña) mediante `@aws-amplifygen3/auth-js`. El hash `scrypt` local se conserva como respaldo y para aprovisionar de forma perezosa a los usuarios sembrados en el primer ingreso. Las altas, cambios de contraseña y bloqueos usan `createServerAdmin`.
+- **Esquema:** `migrations/` contiene las migraciones SQL que Amplify Gen 3 aplica en cada despliegue; `server/src/db/schema.sql` es el mismo esquema para PGlite y pruebas.
 
 ## Cómo correr en local
 
@@ -40,14 +42,15 @@ npm install
 npm run dev
 ```
 
-- Aplicación: http://localhost:5173
-- API: http://localhost:3001 (Vite hace proxy de `/api` hacia la API)
+- Aplicación (páginas + API): http://localhost:4321
 
 En el primer arranque se crea la base PGlite con datos de demostración. Para dejarla limpia cuando quieras:
 
 ```bash
 npm run db:reset
 ```
+
+Si solo quieres la API Express suelta (sin Astro), `npm run dev:api` la levanta en http://localhost:3001.
 
 ### Credenciales de demostración
 
@@ -58,34 +61,38 @@ npm run db:reset
 | Dueño · Panadería El Trigal (`c_02H`) | `carlos@eltrigal.co` | `Panaderia2026!` | `/app` |
 | Superadmin YMRO-FLOUR | `admin@ymroflour.co` | `Admin2026!` | `/admin` |
 
-En la pantalla de ingreso también hay botones para entrar con cada perfil de demostración. Enlace público de ejemplo para clientes: http://localhost:5173/r/c_01H (y `/r/c_02H` para El Trigal).
+En la pantalla de ingreso también hay botones para entrar con cada perfil de demostración. Enlace público de ejemplo para clientes: http://localhost:4321/r/c_01H (y `/r/c_02H` para El Trigal).
 
 ### Probarlo como en producción, en local
 
 ```bash
 npm run build
-npm start
+# PowerShell:
+$env:HOST='127.0.0.1'; $env:PORT='4321'; node dist\server\entry.mjs
+# bash:
+HOST=127.0.0.1 PORT=4321 node dist/server/entry.mjs
 ```
 
-`npm start` levanta la API en el puerto 3001 y sirve el frontend compilado desde `dist/` en http://localhost:3001.
+Eso levanta el mismo paquete de servidor que genera `astro build` (el adaptador no implementa `astro preview`). En http://127.0.0.1:4321 quedan las páginas, `/api/*` y la base PGlite local.
+
+> **Nota Windows:** `@aws-amplifygen3/adapter-astro` rastrea dependencias con `base: "C:\\"`, lo que en Windows no termina. El script `postinstall` (`scripts/parche-adapter-astro-win.mjs`) ajusta ese paquete en `node_modules` solo en Windows para que `npm run build` funcione en local; en Linux/macOS no hace nada y Amplify compila en Linux con el adaptador sin modificar.
 
 ## Scripts
 
 | Comando | Qué hace |
 |---|---|
-| `npm run dev` | Levanta API (3001) y Vite (5173) a la vez con recarga en caliente. |
-| `npm run dev:api` / `npm run dev:web` | Levanta solo la API o solo el frontend. |
-| `npm run build` | Verifica tipos del frontend, de `amplify/` y del backend, y compila `dist/`. |
-| `npm start` | Corre el servidor Express con la base local y sirve `dist/`. |
+| `npm run dev` | Astro en desarrollo (páginas + `/api/*` con recarga en caliente) en `localhost:4321`, con PGlite local. |
+| `npm run dev:api` | Solo la API Express en `localhost:3001` (PGlite local o `DATABASE_URL` si existe). |
+| `npm run build` | Verifica tipos del frontend y del backend, y compila la app y el paquete de despliegue en `.amplify/`. |
+| `npm start` | API Express suelta con `tsx` (sin servir el frontend). |
 | `npm run db:reset` | Borra y vuelve a crear la base PGlite local con los datos de demostración. |
-| `npm test` | Pruebas automatizadas (reglas de negocio y API). |
-| `npm run db:init` | Aplica `schema.sql` a un PostgreSQL real (`DATABASE_URL`). Solo para AWS/producción. |
-| `npm run db:superadmin -- <email> <cognito_sub> "<nombre>"` | Registra el superadmin en PostgreSQL de producción. |
-| `npm run sandbox` | `ampx sandbox` para desplegar un entorno de desarrollo en AWS (requiere credenciales). |
+| `npm test` | Pruebas automatizadas (reglas de negocio y API con PGlite en memoria). |
+| `npm run db:init` | Aplica `schema.sql` a un PostgreSQL propio (`DATABASE_URL`). No se usa con la base gestionada de Gen 3 (allí mandan las migraciones). |
+| `npm run db:superadmin -- <email> <contraseña> ["Nombre"]` | Registra o repara el superadmin en un PostgreSQL propio (`DATABASE_URL`). |
 
 ## Reglas de negocio clave
 
-- **Aislamiento por cuenta:** todas las tablas de negocio tienen `cuenta_id`. El backend deriva la cuenta y el rol de la sesión (cookie local o JWT de Cognito), nunca del cuerpo, la URL o parámetros enviados por el cliente. Las llaves foráneas de negocio son compuestas `(cuenta_id, id)`.
+- **Aislamiento por cuenta:** todas las tablas de negocio tienen `cuenta_id`. El backend deriva la cuenta y el rol de la sesión (cookie `ymro_session`), nunca del cuerpo, la URL o parámetros enviados por el cliente. Las llaves foráneas de negocio son compuestas `(cuenta_id, id)`.
 - **Roles:** `superadmin` (gestión de panaderías y cobros), `dueno` (todo lo de su panadería) y `ayudante` (día a día: caja, pedidos, encargos, clientes fijos, clientes/QR; ve productos sin costos ni recetas y no accede a promociones, finanzas, equipo, auditoría ni ajustes). El backend valida el rol en cada ruta con `requiereDueno` / `requiereSuperadmin`.
 - **Costo unitario:** `(Σ cantidad de receta × precio del insumo + gas estimado) ÷ rendimiento`, calculado al vuelo; cada venta guarda una foto del costo de sus ítems.
 - **Utilidad atribuible:** solo estos cinco rubros cuentan para el cargo variable del 20 % (tope $200.000/mes):
@@ -104,29 +111,29 @@ Detalles completos en [`docs/ARQUITECTURA-MVP.md`](docs/ARQUITECTURA-MVP.md).
 ## Estructura del proyecto
 
 ```
-amplify/                      Backend previsto para Amplify Gen 2 (Cognito + Lambda API)
-  backend.ts                  Auth + función API, permisos de Cognito, Function URL y salida custom.api_url
-  auth/resource.ts            Cognito User Pool (ingreso por correo)
-  functions/api/resource.ts   Definición de la función Lambda `api`
-  functions/api/handler.ts    Reexporta server/src/lambda.ts
-amplify.jsonc                 Build y ruteo SPA para AWS Amplify Gen 3 (app `ymro-flouur`)
-amplify.yml                   Build de Amplify Gen 2/Hosting (no la usa la app Gen 3)
-amplify_outputs.json          Stub local; en AWS lo genera Amplify al desplegar el backend
+amplify.jsonc                 Configuración de AWS Amplify Gen 3 (app `ymro-flouur`)
+astro.config.mjs              Astro en modo servidor con el adaptador de Amplify Gen 3
+migrations/                   Migraciones SQL que Amplify Gen 3 aplica en cada despliegue
+scripts/
+  parche-adapter-astro-win.mjs  Ajuste local del adaptador para compilar en Windows (no-op en Linux)
 docs/ARQUITECTURA-MVP.md      Diseño aprobado
 server/
-  src/app.ts                  App Express: API + sirve dist/ en local
-  src/lambda.ts               Entrada Lambda (serverless-http) con PostgreSQL
-  src/index.ts                Servidor local (PGlite o PostgreSQL)
+  src/app.ts                  App Express: monta `/api/*`
+  src/index.ts                Servidor Express suelto (desarrollo/API)
   src/db/                     schema.sql, adaptadores pg y pglite, semilla
-  src/lib/                    auth (cookie local / JWT Cognito), fechas, errores, seguridad
+  src/lib/                    auth (cookie de sesión), fechas, errores, seguridad
   src/services/               costos, caja, utilidad, cobro, b2b, meta, pedidos, encargos, identidad, auditoría
   src/routes/                 publico, auth, app/*, superadmin
   src/scripts/                reset-db, db-init, crear-superadmin
   tests/                      Pruebas con node:test
 src/
+  pages/
+    [...slug].astro           Cascarón HTML de la SPA React (React Router, client:only)
+    api/[...ruta].ts          Ruta SSR `/api/*`: base de datos, semilla y puente hacia Express
   App.tsx                     Rutas y guardas por rol
+  PuntoMontaje.tsx            Providers (QueryClient, Router, Auth, Toast) + App
   componentes/                Layout de la app, layout admin, UI compartida, diálogos y avisos
-  lib/                        api, auth, fechas, formato, hooks, tipos
+  lib/                        api (mismo origen `/api`), auth, fechas, formato, hooks, tipos
   paginas/                    Login, Publica, Baja, app/* y admin/*
   styles/global.css           Sistema de diseño responsive (mobile-first)
 ```
@@ -139,62 +146,38 @@ npm test
 
 Cubren las reglas de costos/márgenes, utilidad atribuible, cobro (mantenimiento, reparto, topes), aislamiento entre cuentas, permisos por rol, validaciones del formulario público y principales flujos de la API (PGlite en memoria).
 
-## Despliegue en AWS
+## Despliegue en AWS (Amplify Gen 3)
 
-### Estado actual (28/12/2026)
+### Cómo está montado
 
-- La app **`ymro-flouur`** (cuenta `617394173865`, región `us-east-2`) existe en **AWS Amplify Gen 3** y su frontend ya está publicado en **https://ymro-flouur.amplify.app** desde la rama `main`.
-- La primera implementación falló en `npm ci` porque `package-lock.json` no estaba sincronizado con `package.json`; se regeneró el lockfile, se agregó `amplify.jsonc` (`npm ci` → `npm run build` → `dist`, con `spa_fallback: /index.html`) y la siguiente implementación quedó exitosa.
-- **Pendiente para que la app funcione de verdad:** desplegar el backend (Cognito + Lambda `ymroFlourApi` + PostgreSQL gestionado con esquema y superadmin) y conectar el frontend con él (`VITE_AUTH_MODE=cognito` y `VITE_API_URL` o `amplify_outputs.json`). Mientras eso no esté, `/api/*` en el dominio de Amplify devuelve el `index.html` y el ingreso no funciona.
-- El backend está definido para **Amplify Gen 2** (`amplify/` + `amplify.yml`). La app creada en la consola es **Gen 3**, que usa `amplify.jsonc` y un backend propio distinto (PostgreSQL gestionado + Better Auth + Data API); el backend Express actual todavía no está desplegado en AWS.
+- **App de Amplify Gen 3:** `ymro-flouur` (cuenta `617394173865`, región `us-east-2`).
+  - URL pública: **https://ymro-flouur.amplify.app** (sin dominio propio; el QR y los enlaces públicos usan `https://ymro-flouur.amplify.app/r/{cuenta_id}`).
+  - Backend: `https://ymro-flouur.backend.amplify.app` (PostgreSQL gestionado + Better Auth), aprovisionado por la misma app.
+  - Variables que inyecta Gen 3 en el entorno: `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLIC_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY`, `AMPLIFY_BACKEND_BRANCH_ARN`, `AMPLIFY_APP_URL` y las del PostgreSQL gestionado. La app usa `AMPLIFY_BACKEND_BRANCH_ARN` para reconocer que corre en AWS y activar el modo `gen3`.
+- **`amplify.jsonc`:** `install: npm ci`, `build: npm run build`, `output_directory: .amplify` (lo genera `@aws-amplifygen3/adapter-astro`). El bloque `backend.auth` define la app de identidad con correo y contraseña y `disableSignUp: true` (solo el servidor crea usuarios).
+- **Despliegue:** hacer push a la rama `main` dispara el despliegue en Amplify (instala, compila y publica el paquete `.amplify/` con estáticos + cómputo SSR + manifiesto de rutas). No hay pasos manuales de backend.
+- **Base de datos:** Amplify aplica en orden alfabético las migraciones de `migrations/` (cada una en su propia transacción; una migración ya aplicada no se edita nunca: los cambios nuevos van en un archivo nuevo con marca de tiempo mayor). Al primer arranque de la API, si la tabla `cuentas` está vacía, se siembran los datos de demostración con un candado de PostgreSQL (`pg_advisory_lock`) para que dos instancias no siembren a la vez. Así las fechas de la demo quedan relativas al día de uso.
+- **Ingreso en AWS:** el login prueba primero contra Better Auth (`POST {AMPLIFY_BACKEND_URL}/auth/sign-in/email` con la llave publicable y el origen de la app). Si el usuario todavía no existe en Better Auth (caso de los usuarios sembrados), valida contra el hash `scrypt` local y lo aprovisiona en Better Auth con `createServerAdmin`; luego emite la cookie `ymro_session`. Las altas y cambios de contraseña hechos desde `/admin` o `/app/equipo` se sincronizan igual, y si el servicio de identidad no responde el acceso sigue funcionando con el respaldo local.
+- **Tamaño del paquete:** el paquete de cómputo queda alrededor de 40 MB (límite de Amplify: 250 MB). Los SDK `@aws-amplifygen3/db-js` y `@aws-amplifygen3/auth-js` se incluyen en el bundle del servidor (`vite.ssr.noExternal` en `astro.config.mjs`) porque el adaptador no los copia como dependencias externas.
 
-### Arquitectura prevista para el backend (Gen 2 / Lambda)
+### Pasos para un despliegue
 
-> **Nota:** Esta parte **no se ejecutó** todavía porque este entorno no tiene credenciales de AWS. La configuración de Amplify Gen 2 (`amplify/backend.ts`, `amplify/auth/resource.ts`, `amplify/functions/api/*`, `amplify.yml`) y este procedimiento quedan listos para ejecutarse con una cuenta real.
+1. `npm ci && npm run build && npm test` en local.
+2. Commit y push a `main`.
+3. Seguir el despliegue en la consola de Amplify Gen 3 (o esperar a que el workflow termine). Si se agrega una tabla o columna, crear primero la migración en `migrations/` y actualizar `server/src/db/schema.sql` para que PGlite y las pruebas queden al día.
+4. Verificar en **https://ymro-flouur.amplify.app**: `/api/health` debe responder `{"ok":true,"modo_auth":"gen3"}`, el ingreso con los usuarios de demostración debe funcionar y `/r/c_01H` debe mostrar el menú público.
 
-Arquitectura prevista:
+### Notas de operación
 
-```
-Navegador / celular
-   │ HTTPS
-   ▼
-AWS Amplify Hosting (frontend React estático)  ──  Cognito User Pool (login por correo)
-   │ Authorization: Bearer <ID token>
-   ▼
-Lambda ymroFlourApi (Express + serverless-http)  ──  PostgreSQL gestionado (RDS / Neon / Supabase)
-   │
-   └── Function URL pública (HTTPS) con CORS
-```
-
-Pasos pendientes para habilitar el backend (no ejecutados todavía):
-
-1. **PostgreSQL gestionado.** Crea una base PostgreSQL (por ejemplo RDS PostgreSQL con acceso público y SSL, o Neon/Supabase). Guarda la cadena de conexión; debe incluir el usuario, la clave, el host, la base y SSL (`sslmode=require`). Aplica el esquema desde tu máquina:
-   ```bash
-   DATABASE_URL="postgres://usuario:clave@host:5432/ymro_flour?sslmode=require" npm run db:init
-   ```
-2. **Desplegar el backend Gen 2.** Crea un backend/app de **Amplify Gen 2** independiente (el hosting Gen 3 no ejecuta `ampx pipeline-deploy`) y usa `amplify.yml`: `npx ampx pipeline-deploy --branch $AWS_BRANCH --app-id $AWS_APP_ID` crea Cognito, la función `ymroFlourApi`, su Function URL y genera `amplify_outputs.json`. Registra el secreto `DATABASE_URL` en ese backend (consola de Amplify Gen 2 o `npx ampx sandbox secret set DATABASE_URL`); `amplify/functions/api/resource.ts` ya fija `AUTH_MODE=cognito` y `DATABASE_SSL=require`.
-3. **Conectar el frontend de `ymro-flouur`.** En las variables de entorno `production` de la app Gen 3 define `VITE_API_URL=<Function URL del backend>` y `VITE_AUTH_MODE=cognito` (y, si quieres, `VITE_PUBLIC_APP_URL=https://ymro-flouur.amplify.app`), y cambia el build de `amplify.jsonc` a `VITE_AUTH_MODE=cognito npm run build`; luego haz push o redespliega.
-4. **Primer superadmin.** Cuando el backend esté desplegado, crea en la consola de Cognito (User Pool de la app) un usuario con el correo del administrador (por ejemplo `admin@ymroflour.co`), sin enviar invitación, y copia su **sub** (atributo `sub`). Luego regístralo en la base:
-   ```bash
-   DATABASE_URL="postgres://..." npm run db:superadmin -- admin@ymroflour.co "<sub-de-cognito>" "Administrador YMRO-FLOUR"
-   ```
-   Entra a `https://ymro-flouur.amplify.app/login` con ese correo y la contraseña temporal; Cognito pedirá cambiarla en el primer ingreso.
-5. **Alta de panaderías.** Desde `/admin` crea cada panadería con los datos de su dueño/a. La API crea el usuario en Cognito con `AdminCreateUser` (contraseña temporal mostrada una sola vez), la cuenta, su configuración y el enlace público `/r/{cuenta_id}`. El dueño crea a sus ayudantes desde `/app/equipo`.
-6. **Cobro real.** El día que cierres el mes, mira el costo real de Amplify y de la base de datos en AWS Cost Explorer y regístralo en `/admin/cobro`; genera los cobros y márcalos como pagados a medida que te paguen. Ese valor real (no uno fijo) es el que se reparte entre las panaderías activas.
-
-Notas para producción:
-
-- **No se aprovisiona Aurora en CDK** a propósito: evita NAT Gateway y capacidad mínima fija. Cualquier PostgreSQL gestionado con SSL funciona porque el esquema y el código son los mismos.
-- **CORS:** la Function URL se crea con `AuthType: NONE` y CORS abierto (`*`) porque la API no usa cookies en modo Cognito: cada petición lleva `Authorization: Bearer <ID token>` y el backend valida firma, emisor, cliente y expiración con `aws-jwt-verify`. Si más adelante quieres restringir orígenes, edita `allowedOrigins` en `amplify/backend.ts` o agrega el middleware `cors` en Express.
-- **Permisos:** `amplify/backend.ts` concede a la función solo las acciones de Cognito que necesita (`AdminCreateUser`, `AdminDisableUser`, `AdminEnableUser`, `AdminSetUserPassword`, `AdminGetUser`) sobre su User Pool.
-- **Costos de Amplify:** el plan gratuito de Amplify Hosting alcanza para desarrollar; con tráfico real el costo lo determina tu factura de AWS, que es exactamente lo que el superadmin registra cada mes para repartir.
-- **Respaldos:** activa respaldos automáticos en tu PostgreSQL gestionado; la aplicación no los administra.
+- **Cobro real:** el día que cierres el mes, mira el costo real de Amplify y de la base de datos en AWS Cost Explorer y regístralo en `/admin/cobro`; genera los cobros y márcalos como pagados a medida que te paguen. Ese valor real (no uno fijo) es el que se reparte entre las panaderías activas.
+- **Respaldos:** los respaldos del PostgreSQL gestionado los administra Amplify; la aplicación no los maneja.
+- **Datos de demostración:** al ser un despliegue de demostración, la base arranca con las panaderías de ejemplo y el superadmin `admin@ymroflour.co`. Antes de producción real hay que cambiar las contraseñas de demostración y valorar sembrar solo el superadmin.
+- **Sin dominio propio, sin Lambda ni Cognito:** todo el backend vive en el mismo proyecto Astro que se despliega con Amplify Gen 3.
 
 ## Seguridad y privacidad (resumen)
 
-- En modo local la sesión es una cookie `httpOnly` (`ymro_session`) con token aleatorio guardado como hash y caducidad de 7 días.
-- En modo Cognito el frontend envía el ID token de Cognito y el backend lo verifica con `aws-jwt-verify`; el usuario se busca por `usuarios.cognito_sub`. Las cookies locales y `credenciales_locales` no se usan en AWS.
-- Las contraseñas locales se guardan con `scrypt` y sal aleatoria; nunca se devuelven en consultas.
+- La sesión de la app es una cookie `httpOnly` (`ymro_session`) con token aleatorio guardado como hash SHA-256, `SameSite=Lax`, `Secure` cuando hay HTTPS y caducidad de 7 días. En local y en AWS se usa el mismo mecanismo; la cookie solo la emite el servidor.
+- Las contraseñas locales se guardan con `scrypt` y sal aleatoria; nunca se devuelven en consultas. En AWS la fuente principal de identidad es Better Auth del backend Gen 3.
 - El formulario público `/r/{cuenta_id}` solo puede crear clientes (con consentimiento explícito) y pedidos; nunca lee clientes, caja, costos ni campañas. Solo expone el nombre de la panadería activa y sus productos activos.
 - Los mensajes de error no filtran detalles internos; los errores de validación se muestran en español.
-- Desactivar un ayudante bloquea su ingreso (en Cognito se usa `AdminDisableUser`); pausar o eliminar una panadería bloquea a todos sus usuarios y su página pública.
+- Desactivar un ayudante bloquea su ingreso (y su usuario en Better Auth si está sincronizado); pausar o eliminar una panadería bloquea a todos sus usuarios y su página pública.

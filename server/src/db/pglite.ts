@@ -8,7 +8,17 @@ import { ejecutarSeed } from './seed';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function leerEsquema(): string {
-  return fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+  // En desarrollo/pruebas el archivo vive junto a este módulo. Cuando Astro compila el
+  // servidor en un chunk, `import.meta.url` apunta a dist/server/chunks; en ese caso se
+  // lee el esquema desde la raíz del proyecto (solo aplica al modo local con PGlite).
+  const candidatos = [
+    path.join(__dirname, 'schema.sql'),
+    path.join(process.cwd(), 'server', 'src', 'db', 'schema.sql'),
+  ];
+  for (const candidato of candidatos) {
+    if (fs.existsSync(candidato)) return fs.readFileSync(candidato, 'utf8');
+  }
+  throw new Error(`No se encontró schema.sql (buscado en: ${candidatos.join(', ')}).`);
 }
 
 export interface OpcionesPglite {
@@ -32,6 +42,9 @@ export async function crearBasePglite(opciones: OpcionesPglite = {}): Promise<Ba
   const pg = ruta ? new PGlite(ruta) : new PGlite();
   await pg.waitReady;
   await pg.exec(leerEsquema());
+  // Bases locales creadas antes de la migración a Amplify Gen 3 tenían `cognito_sub`.
+  // Se agrega la columna nueva sin borrar datos para que la demo local siga funcionando.
+  await pg.exec('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS auth_user_id text UNIQUE');
 
   const q: Consultable = {
     async query<T = Registro>(texto: string, params?: unknown[]): Promise<T[]> {

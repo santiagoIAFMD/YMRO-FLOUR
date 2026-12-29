@@ -1,28 +1,28 @@
 import 'dotenv/config';
 import { crearBasePg } from '../db/pg';
+import { hashPassword } from '../lib/seguridad';
 
 /**
- * Registra (o repara) el usuario superadmin de YMRO-FLOUR en el PostgreSQL de producción,
- * enlazándolo con su usuario de Cognito mediante `cognito_sub`.
- *
- * Antes debes crear el usuario en Cognito (consola de AWS o `aws cognito-idp admin-create-user`)
- * y copiar su "sub" (Atributo sub / Username en el pool con ingreso por correo).
+ * Registra (o repara) el usuario superadmin de YMRO-FLOUR en un PostgreSQL accesible
+ * por DATABASE_URL. En Amplify Gen 3 la base gestionada no acepta conexiones directas
+ * sin token de AWS, así que lo normal es que el superadmin de demostración ya venga
+ * sembrado; este script sirve para un PostgreSQL propio o para recuperar el acceso.
  *
  * Uso:
- *   DATABASE_URL=postgres://... npm run db:superadmin -- admin@ymroflour.co <cognito_sub> "Administrador YMRO-FLOUR"
+ *   DATABASE_URL=postgres://... npm run db:superadmin -- admin@ymroflour.co "ClaveSegura2026!" "Administrador YMRO-FLOUR"
  */
 async function main() {
-  const [emailArg, subArg, nombreArg] = process.argv.slice(2);
+  const [emailArg, passwordArg, nombreArg] = process.argv.slice(2);
   const email = (emailArg ?? '').trim().toLowerCase();
-  const cognitoSub = (subArg ?? '').trim();
+  const password = passwordArg ?? '';
   const nombre = (nombreArg ?? 'Administrador YMRO-FLOUR').trim() || 'Administrador YMRO-FLOUR';
 
   if (!process.env.DATABASE_URL) {
-    console.error('Falta DATABASE_URL. Este script escribe en el PostgreSQL de producción, no en la base local PGlite.');
+    console.error('Falta DATABASE_URL. Para la base local PGlite usa "npm run db:reset".');
     process.exit(1);
   }
-  if (!email || !cognitoSub) {
-    console.error('Uso: npm run db:superadmin -- <email> <cognito_sub> ["Nombre"]');
+  if (!email || password.length < 8) {
+    console.error('Uso: npm run db:superadmin -- <email> <contraseña (mínimo 8 caracteres)> ["Nombre"]');
     process.exit(1);
   }
 
@@ -33,28 +33,33 @@ async function main() {
   });
   try {
     const [existente] = await db.query<{ id: string; rol: string }>(
-      'SELECT id, rol FROM usuarios WHERE lower(email) = $1 OR cognito_sub = $2 LIMIT 1',
-      [email, cognitoSub],
+      'SELECT id, rol FROM usuarios WHERE lower(email) = $1 LIMIT 1',
+      [email],
     );
+    let usuarioId: string;
     if (existente) {
       if (existente.rol !== 'superadmin') {
         console.error(`El correo ${email} ya pertenece a un usuario con rol "${existente.rol}". No se modificó.`);
         process.exit(1);
       }
-      await db.query(
-        `UPDATE usuarios SET email = $2, cognito_sub = $3, nombre = $4, activo = true WHERE id = $1`,
-        [existente.id, email, cognitoSub, nombre],
-      );
-      console.log(`Superadmin actualizado: ${email} (usuario ${existente.id}).`);
+      usuarioId = existente.id;
+      await db.query(`UPDATE usuarios SET nombre = $2, activo = true WHERE id = $1`, [usuarioId, nombre]);
+      console.log(`Superadmin actualizado: ${email} (usuario ${usuarioId}).`);
     } else {
       const [creado] = await db.query<{ id: string }>(
-        `INSERT INTO usuarios (cuenta_id, cognito_sub, email, nombre, rol, activo)
-         VALUES (NULL, $1, $2, $3, 'superadmin', true) RETURNING id`,
-        [cognitoSub, email, nombre],
+        `INSERT INTO usuarios (cuenta_id, email, nombre, rol, activo)
+         VALUES (NULL, $1, $2, 'superadmin', true) RETURNING id`,
+        [email, nombre],
       );
-      console.log(`Superadmin creado: ${email} (usuario ${creado.id}).`);
+      usuarioId = creado.id;
+      console.log(`Superadmin creado: ${email} (usuario ${usuarioId}).`);
     }
-    console.log('Ya puedes entrar a /login con ese correo y la contraseña de Cognito; verás el panel /admin.');
+    await db.query(
+      `INSERT INTO credenciales_locales (usuario_id, password_hash) VALUES ($1, $2)
+       ON CONFLICT (usuario_id) DO UPDATE SET password_hash = EXCLUDED.password_hash`,
+      [usuarioId, hashPassword(password)],
+    );
+    console.log('Listo. Entra a /login con ese correo y contraseña; verás el panel /admin.');
   } finally {
     await db.cerrar();
   }

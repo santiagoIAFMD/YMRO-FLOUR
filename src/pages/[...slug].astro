@@ -1,3 +1,11 @@
+---
+// Todas las páginas visibles (/, /login, /app/*, /r/:cuenta, /baja/:token, /admin, etc.)
+// las resuelve React Router en el navegador. Astro entrega el cascarón HTML en cada ruta.
+import PuntoMontaje from '../PuntoMontaje';
+
+export const prerender = false;
+---
+
 <!doctype html>
 <html lang="es-CO">
   <head>
@@ -12,7 +20,6 @@
     <title>YMRO-FLOUR · Tu panadería al día</title>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <div id="root"><PuntoMontaje client:only="react" /></div>
   </body>
 </html>

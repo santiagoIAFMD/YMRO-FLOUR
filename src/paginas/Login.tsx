@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff, Megaphone, ShieldCheck, ShoppingBag, Wallet, Wheat } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Megaphone, ShoppingBag, Wallet, Wheat } from 'lucide-react';
 import { useAuth, type Usuario } from '../lib/auth';
 import { mensajeError } from '../lib/api';
 import { useTitulo } from '../lib/hooks';
@@ -28,7 +28,7 @@ function destinoPara(usuario: Usuario, desde: unknown): string {
 
 export function PaginaLogin() {
   useTitulo('Ingresar');
-  const { usuario, cargando, iniciarSesion, confirmarNuevaPassword, modo } = useAuth();
+  const { usuario, cargando, iniciarSesion } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const desde = (location.state as { desde?: string } | null)?.desde;
@@ -38,11 +38,6 @@ export function PaginaLogin() {
   const [verPassword, setVerPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-
-  const [nuevaPassword, setNuevaPassword] = useState(false);
-  const [pass1, setPass1] = useState('');
-  const [pass2, setPass2] = useState('');
-  const [errorNueva, setErrorNueva] = useState<string | null>(null);
 
   useEffect(() => {
     if (!cargando && usuario) {
@@ -62,38 +57,9 @@ export function PaginaLogin() {
     }
     setEnviando(true);
     try {
-      const r = await iniciarSesion(email, password);
-      if (r.requiereNuevaPassword) {
-        setNuevaPassword(true);
-        setPassword('');
-      }
+      await iniciarSesion(email, password);
     } catch (err) {
       setError(mensajeError(err));
-    } finally {
-      setEnviando(false);
-    }
-  };
-
-  const guardarNueva = async (e: FormEvent) => {
-    e.preventDefault();
-    setErrorNueva(null);
-    if (pass1.length < 8) {
-      setErrorNueva('La contraseña debe tener al menos 8 caracteres.');
-      return;
-    }
-    if (!/[A-ZÁÉÍÓÚÑ]/.test(pass1) || !/[a-záéíóúñ]/.test(pass1) || !/\d/.test(pass1)) {
-      setErrorNueva('Usa al menos una mayúscula, una minúscula y un número.');
-      return;
-    }
-    if (pass1 !== pass2) {
-      setErrorNueva('Las dos contraseñas no coinciden.');
-      return;
-    }
-    setEnviando(true);
-    try {
-      await confirmarNuevaPassword(pass1);
-    } catch (err) {
-      setErrorNueva(mensajeError(err));
     } finally {
       setEnviando(false);
     }
@@ -147,128 +113,78 @@ export function PaginaLogin() {
 
       <section className="login-form-lado">
         <div className="login-caja">
-          {nuevaPassword ? (
-            <>
-              <div>
-                <span className="badge badge-marca mb-0">
-                  <ShieldCheck size={14} aria-hidden /> Primer ingreso
-                </span>
-                <h2 className="mt-8">Crea tu contraseña</h2>
-                <p className="texto-2 mt-8" style={{ fontSize: '0.94rem' }}>
-                  Tu usuario tiene una contraseña temporal. Elige una nueva para entrar a <strong>YMRO-FLOUR</strong>.
-                </p>
+          <div>
+            <span className="etiqueta-seccion">Bienvenido</span>
+            <h2 className="mt-4">Entra a tu panadería</h2>
+            <p className="texto-2 mt-8" style={{ fontSize: '0.94rem' }}>
+              Escribe tu correo y tu contraseña para ver la caja, los pedidos y todo lo de tu negocio.
+            </p>
+          </div>
+
+          <form className="columna gap-16" onSubmit={entrar} noValidate>
+            {error && <Alerta tipo="error">{error}</Alerta>}
+            <Campo etiqueta="Correo electrónico" requerido htmlFor="email">
+              <input
+                id="email"
+                className="control"
+                type="email"
+                inputMode="email"
+                autoComplete="username"
+                placeholder="tucorreo@ejemplo.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoFocus
+              />
+            </Campo>
+            <Campo etiqueta="Contraseña" requerido htmlFor="password">
+              <div className="input-password">
+                <input
+                  id="password"
+                  className="control"
+                  type={verPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  placeholder="Tu contraseña"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <button
+                  type="button"
+                  onClick={() => setVerPassword((v) => !v)}
+                  aria-label={verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                >
+                  {verPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
-              <form className="columna gap-16" onSubmit={guardarNueva} noValidate>
-                {errorNueva && <Alerta tipo="error">{errorNueva}</Alerta>}
-                <Campo etiqueta="Nueva contraseña" requerido htmlFor="pass1" ayuda="Mínimo 8 caracteres, con mayúscula, minúscula y número.">
-                  <input
-                    id="pass1"
-                    className="control"
-                    type="password"
-                    autoComplete="new-password"
-                    value={pass1}
-                    onChange={(e) => setPass1(e.target.value)}
-                    autoFocus
-                  />
-                </Campo>
-                <Campo etiqueta="Repite la contraseña" requerido htmlFor="pass2">
-                  <input
-                    id="pass2"
-                    className="control"
-                    type="password"
-                    autoComplete="new-password"
-                    value={pass2}
-                    onChange={(e) => setPass2(e.target.value)}
-                  />
-                </Campo>
-                <Boton type="submit" variante="primario" tamano="lg" bloque cargando={enviando} iconoDerecha={ArrowRight}>
-                  Guardar y entrar
-                </Boton>
-              </form>
-            </>
-          ) : (
-            <>
-              <div>
-                <span className="etiqueta-seccion">Bienvenido</span>
-                <h2 className="mt-4">Entra a tu panadería</h2>
-                <p className="texto-2 mt-8" style={{ fontSize: '0.94rem' }}>
-                  Escribe tu correo y tu contraseña para ver la caja, los pedidos y todo lo de tu negocio.
-                </p>
-              </div>
+            </Campo>
+            <Boton type="submit" variante="primario" tamano="lg" bloque cargando={enviando} iconoDerecha={ArrowRight}>
+              Entrar
+            </Boton>
+          </form>
 
-              <form className="columna gap-16" onSubmit={entrar} noValidate>
-                {error && <Alerta tipo="error">{error}</Alerta>}
-                <Campo etiqueta="Correo electrónico" requerido htmlFor="email">
-                  <input
-                    id="email"
-                    className="control"
-                    type="email"
-                    inputMode="email"
-                    autoComplete="username"
-                    placeholder="tucorreo@ejemplo.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoFocus
-                  />
-                </Campo>
-                <Campo etiqueta="Contraseña" requerido htmlFor="password">
-                  <div className="input-password">
-                    <input
-                      id="password"
-                      className="control"
-                      type={verPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      placeholder="Tu contraseña"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setVerPassword((v) => !v)}
-                      aria-label={verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                    >
-                      {verPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                </Campo>
-                <Boton type="submit" variante="primario" tamano="lg" bloque cargando={enviando} iconoDerecha={ArrowRight}>
-                  Entrar
-                </Boton>
-              </form>
+          <div className="login-demo">
+            <div className="login-demo-titulo">Accesos de demostración · toca uno para completar</div>
+            <div className="login-demo-grid">
+              {DEMOS.map((d) => (
+                <button
+                  key={d.email}
+                  type="button"
+                  className="login-demo-btn"
+                  onClick={() => {
+                    setEmail(d.email);
+                    setPassword(d.password);
+                    setError(null);
+                  }}
+                >
+                  <strong>{d.rol}</strong>
+                  <span>{d.quien}</span>
+                </button>
+              ))}
+            </div>
+          </div>
 
-              {modo === 'local' ? (
-                <div className="login-demo">
-                  <div className="login-demo-titulo">Accesos de demostración · toca uno para completar</div>
-                  <div className="login-demo-grid">
-                    {DEMOS.map((d) => (
-                      <button
-                        key={d.email}
-                        type="button"
-                        className="login-demo-btn"
-                        onClick={() => {
-                          setEmail(d.email);
-                          setPassword(d.password);
-                          setError(null);
-                        }}
-                      >
-                        <strong>{d.rol}</strong>
-                        <span>{d.quien}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <Alerta tipo="info">
-                  Ingresa con el correo y la contraseña que te entregó el administrador de tu panadería. Si es tu primer
-                  ingreso, te pediremos crear una contraseña nueva.
-                </Alerta>
-              )}
-
-              <p className="mas-pequeno texto-3 centro">
-                ¿Tu panadería es nueva? Pídele al administrador de YMRO-FLOUR que te cree la cuenta.
-              </p>
-            </>
-          )}
+          <p className="mas-pequeno texto-3 centro">
+            ¿Tu panadería es nueva? Pídele al administrador de YMRO-FLOUR que te cree la cuenta.
+          </p>
         </div>
       </section>
     </div>

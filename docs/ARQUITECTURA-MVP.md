@@ -6,19 +6,19 @@
 
 - **Producto:** YMRO-FLOUR, una sola aplicación web responsive para panaderías de barrio en Colombia.
 - **Escala:** 2 panaderías en operación normal; máximo esperado 6–10. No se diseña para cientos de cuentas ni para una base por panadería.
-- **URL:** la URL de AWS Amplify (`https://<rama>.<app-id>.amplifyapp.com`). No hay dominio propio. El QR y los enlaces públicos usan `https://<url-de-amplify>/r/{cuenta_id}`.
-- **Stack:** React + Vite + TypeScript (frontend), API REST en Express empaquetada como función de AWS Amplify Gen 2, Cognito para autenticación, PostgreSQL para datos. En desarrollo local corre con PGlite (PostgreSQL en WebAssembly) para no exigir Docker ni credenciales de AWS; el adaptador de producción usa `pg` contra PostgreSQL gestionado.
+- **URL:** la URL de AWS Amplify (`https://ymro-flouur.amplify.app`). No hay dominio propio. El QR y los enlaces públicos usan `https://<url-de-amplify>/r/{cuenta_id}`.
+- **Stack:** Astro 7 en modo servidor (`output: "server"`) con el adaptador oficial `@aws-amplifygen3/adapter-astro` + islas React 19 (React Router 7, TanStack Query) como frontend; API REST en Express 5 + TypeScript montada en la misma ruta SSR `/api/*`; autenticación con Better Auth del backend de Amplify Gen 3 (respaldo `scrypt` local) y sesión propia por cookie; PostgreSQL para datos. En desarrollo local corre con PGlite (PostgreSQL en WebAssembly) para no exigir Docker ni credenciales de AWS; en AWS usa el PostgreSQL gestionado de Gen 3 a través de `@aws-amplifygen3/db-js` y `pg`.
 - **Zona horaria:** `America/Bogota`. Las fechas de negocio se guardan como `date` (AAAA-MM-DD) calculado en Bogotá. Los instantes se guardan como `timestamptz`.
-- **Aislamiento:** toda tabla de negocio tiene `cuenta_id NOT NULL`. El servidor obtiene la cuenta desde la sesión (cookie local o JWT de Cognito), nunca desde el cuerpo, query o parámetros del cliente.
+- **Aislamiento:** toda tabla de negocio tiene `cuenta_id NOT NULL`. El servidor obtiene la cuenta desde la sesión (usuario de `sesiones_locales` identificado por la cookie `ymro_session`), nunca desde el cuerpo, query o parámetros del cliente.
 
 ### Modos de ejecución
 
-| Modo | Frontend | API | Base de datos | Autenticación |
+| Modo | Aplicación | API | Base de datos | Autenticación |
 |---|---|---|---|---|
-| Local / demo | Vite en `localhost:5173` | Express en `localhost:3001` | PGlite persistente en `server/data/` | Cookie httpOnly `ymro_session` |
-| AWS | Amplify Hosting | Lambda (Function URL) con el mismo código Express | PostgreSQL gestionado con `DATABASE_URL` | Cognito (JWT en `Authorization: Bearer`) |
+| Local / demo | Astro dev en `localhost:4321` (páginas + `/api/*`) | Express interno montado en `src/pages/api/[...ruta].ts` | PGlite persistente en `server/data/ymro-flour` | Hash `scrypt` en `credenciales_locales` + cookie httpOnly `ymro_session` |
+| AWS (Amplify Gen 3) | Paquete SSR de `.amplify/` servido por Amplify Compute | El mismo Express dentro de la ruta SSR `/api/*` | PostgreSQL gestionado por Gen 3 (`createDatabaseConnector().pgConfig()` + `pg`) | Better Auth del backend Gen 3 + respaldo `scrypt` local; misma cookie `ymro_session` |
 
-El modo local usa una tabla auxiliar `credenciales_locales` y `sesiones_locales`. **En AWS no se usan**: las contraseñas viven y se verifican en Cognito, y el backend solo valida el JWT y lo relaciona con `usuarios.cognito_sub`.
+En ambos modos la sesión de la app es la misma cookie `httpOnly` `ymro_session` (token aleatorio guardado como hash en `sesiones_locales`): el navegador y la API comparten origen, así que no hay CORS ni tokens en `Authorization`. En AWS la contraseña se valida primero contra Better Auth (`POST {AMPLIFY_BACKEND_URL}/auth/sign-in/email`); si el usuario aún no existe allí (caso de los usuarios sembrados) o el servicio no responde, se valida contra el hash `scrypt` de `credenciales_locales` y se aprovisiona/sincroniza en Better Auth con `createServerAdmin`. El id de identidad se guarda en `usuarios.auth_user_id`.
 
 ## 2. Modelo de datos
 
@@ -36,9 +36,9 @@ Convenciones:
 |---|---|---|
 | `cuentas` | `id` (PK, el `cuenta_id`), `nombre`, `ciudad`, `estado` (`activa`/`pausada`/`eliminada`), `creada_en`, `actualizada_en`, `eliminada_en` | Es el propio `cuenta_id` |
 | `configuracion_cuenta` | `cuenta_id` (PK/FK), `margen_minimo_porcentaje` (30), `limite_campanas_dia` (1), `porcentaje_cargo_variable` (20), `tope_cargo_variable_cop` (200000), `mantenimiento_cop` (250000), `actualizado_en` | PK |
-| `usuarios` | `id`, `cuenta_id` (nulo solo para superadmin), `cognito_sub`, `email`, `nombre`, `rol` (`superadmin`/`dueno`/`ayudante`), `activo`, `creado_en` | Nulo solo en superadmin |
-| `credenciales_locales` ▲ | `usuario_id` (PK/FK), `password_hash` (scrypt) | Solo modo local |
-| `sesiones_locales` ▲ | `token_hash` (PK), `usuario_id`, `expira_en` | Solo modo local |
+| `usuarios` | `id`, `cuenta_id` (nulo solo para superadmin), `auth_user_id` (id en Better Auth, único, opcional), `email`, `nombre`, `rol` (`superadmin`/`dueno`/`ayudante`), `activo`, `creado_en` | Nulo solo en superadmin |
+| `credenciales_locales` ▲ | `usuario_id` (PK/FK), `password_hash` (scrypt) | Ambos modos: fuente única en local, respaldo/aprovisionamiento en Gen 3 |
+| `sesiones_locales` ▲ | `token_hash` (PK), `usuario_id`, `expira_en` | Ambos modos: sesión de la app emitida por el servidor |
 | `costos_infraestructura` ▲ | `periodo` (PK, `YYYY-MM`), `monto_cop`, `monto_usd`, `tasa_cambio`, `notas`, `registrado_por`, `actualizado_en` | Global: lo administra el superadmin |
 
 ### 2.2 Costos y productos
@@ -196,9 +196,8 @@ Para un periodo mensual (`YYYY-MM`, fechas en Bogotá):
 ### 4.1 Identidad y contexto
 
 ```
-Request → middleware de autenticación
-  ├─ Cookie ymro_session (modo local): hash SHA-256 → sesiones_locales → usuarios
-  └─ Authorization: Bearer <idToken> (AWS): verifica JWT de Cognito → usuarios.cognito_sub
+Request (mismo origen, cookie ymro_session) → middleware de autenticación
+  └─ token → hash SHA-256 → sesiones_locales (vigente) → usuarios (activo) + cuentas
 → ctx = { usuarioId, cuentaId, rol, nombre, email }
 ```
 
@@ -267,22 +266,25 @@ Cada mutación relevante escribe en `auditoria` dentro de la misma transacción,
 
 ```
 Navegador / celular
-   │  HTTPS
+   │  HTTPS (mismo origen)
    ▼
-AWS Amplify Hosting (React estático, SPA)  ──  Cognito User Pool (login)
-   │  Authorization: Bearer <idToken>
-   ▼
-Lambda "api" (Express + serverless-http)  ──  PostgreSQL gestionado (pg)
-   │                                              ▲
-   └── Function URL (HTTPS)                       └── schema.sql + seeds
+AWS Amplify Gen 3 · app `ymro-flouur`
+   ├─ Estáticos (/_astro/*)         ← paquete .amplify/static
+   └─ Cómputo SSR (.amplify/compute/default)
+        ├─ src/pages/[...slug].astro   → cascarón HTML de la SPA React
+        └─ src/pages/api/[...ruta].ts  → puente local Fetch→Express
+             └─ Express 5 (server/src, el mismo de local)
+                  ├─ PostgreSQL gestionado (createDatabaseConnector().pgConfig() + pg)
+                  └─ Backend Gen 3 · Better Auth (createServerAdmin / sign-in)
 ```
 
-- `amplify/backend.ts` define el backend Gen 2 con `amplify/auth/resource.ts` (Cognito, login por email) y `amplify/functions/api/resource.ts` + `handler.ts` (función `api` que reutiliza `server/src/lambda.ts`). `backend.ts` le pasa los IDs de Cognito, le concede los permisos de administración de usuarios y crea la Function URL pública con CORS; exporta `custom.api_url` en `amplify_outputs.json`. `amplify.yml` despliega el backend y compila el frontend con `VITE_AUTH_MODE=cognito`.
-- La función recibe `DATABASE_URL` como secreto de Amplify, `AUTH_MODE=cognito`, `COGNITO_USER_POOL_ID` y `COGNITO_CLIENT_ID`.
-- El frontend lee `amplify_outputs.json` (generado por Amplify) para configurar Cognito y la URL de la API. En local se usa el stub incluido y `VITE_AUTH_MODE=local`.
-- La URL pública del QR se toma de `VITE_PUBLIC_APP_URL` si está definida; si no, de `window.location.origin`. En Amplify es la URL `*.amplifyapp.com` de la rama. No hay dominio propio.
-- No se aprovisiona Aurora dentro de CDK en este MVP para no sumar NAT Gateway ni capacidad mínima fija; `DATABASE_URL` apunta a un PostgreSQL gestionado (RDS público con SSL, Neon, Supabase u otro). El esquema y el adaptador son los mismos. El README explica cómo dejarlo listo.
-- Plan de Amplify: Basic (0 USD) mientras se desarrolla; Pro (~20 USD/mes) con 1–2 panaderías activas; Pro Plus (~45 USD/mes) si hay 4 o más y el Pro no alcanza. El superadmin registra el valor real facturado cada mes; nunca un monto fijo inventado.
+- **Un solo proyecto:** `astro.config.mjs` usa `output: "server"` y `@aws-amplifygen3/adapter-astro`. `npm run build` genera `.amplify/` con `static/`, `compute/default/` y `deployment-manifest.json` (rutas `/api/*` y el resto van a cómputo; `/_astro/*` y `favicon.svg` a estáticos). No hay Lambda, Function URL, CORS, Cognito ni `amplify_outputs.json`.
+- **`amplify.jsonc`:** `install: npm ci`, `build: npm run build`, `output_directory: .amplify` y bloque `backend.auth` (Better Auth con correo y contraseña, `disableSignUp: true`). El backend Gen 3 (PostgreSQL gestionado + Better Auth) lo aprovisiona Amplify al desplegar; Gen 3 inyecta `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY`, `AMPLIFY_BACKEND_BRANCH_ARN` y los datos de conexión. La app detecta `AMPLIFY_BACKEND_BRANCH_ARN` para activar el modo `gen3`.
+- **Bundle del servidor:** `@aws-amplifygen3/db-js`, `@aws-amplifygen3/auth-js` y `cookie` van incluidos en el bundle SSR (`vite.ssr.noExternal`) porque el adaptador no copia paquetes `@aws-amplifygen3/*` como dependencias externas y la raíz tiene `cookie@0.7` (la de Express) mientras Astro 7 necesita `cookie@2`. El resto de dependencias (`express`, `pg`, `@electric-sql/pglite`, `react`, etc.) las rastrea y copia el adaptador. El paquete pesa ~42 MB (límite de Amplify: 250 MB).
+- **Esquema y datos:** las migraciones de `migrations/` se aplican en orden en cada despliegue (una transacción por archivo; nunca se edita una ya aplicada). La API siembra los datos de demostración la primera vez que arranca si `cuentas` está vacía, con `pg_advisory_lock` para evitar duplicados entre instancias. En local, PGlite crea el esquema desde `server/src/db/schema.sql`.
+- **Despliegue:** push a `main` → Amplify instala, compila y publica. No hay pasos manuales de backend.
+- La URL pública del QR se toma de `window.location.origin` (la URL `*.amplify.app` de la app; en local `http://localhost:4321`). No hay dominio propio.
+- Plan de Amplify: el costo real mensual (hosting/SSR + PostgreSQL gestionado) se consulta en AWS Cost Explorer y se registra en `/admin/cobro`; nunca se usa un monto fijo inventado.
 
 ## 6. Fuera de alcance del MVP
 

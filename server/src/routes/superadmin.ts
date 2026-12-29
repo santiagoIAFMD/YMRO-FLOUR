@@ -15,7 +15,7 @@ import { esFechaISO, esPeriodo, hoyBogota, nombreMes, periodoDe } from '../lib/f
 import { emailValido, generarCuentaId, generarPasswordTemporal } from '../lib/seguridad';
 import { auditar, auditorDesdeSuperadmin } from '../services/auditoria';
 import { generarCobrosPeriodo, obtenerCobroPeriodo } from '../services/cobro';
-import { registrarIdentidad, restablecerPasswordCognito, restablecerPasswordLocal } from '../services/identidad';
+import { registrarIdentidad, restablecerPasswordLocal, restablecerPasswordRemoto } from '../services/identidad';
 import { param } from '../lib/http';
 
 function periodoDeQuery(valor: unknown): string {
@@ -187,12 +187,15 @@ export function rutasSuperadmin(db: BaseDatos): Router {
       : generarPasswordTemporal();
     if (passwordTemporal.length < 8) throw badRequest('La contraseña temporal debe tener al menos 8 caracteres.');
 
-    try {
-      await restablecerPasswordCognito(dueno.cognito_sub ?? null, dueno.email, passwordTemporal);
-    } catch (error) {
-      console.error('No se pudo restablecer la contraseña en Cognito:', error);
-      throw new Error('No se pudo restablecer la contraseña en el servicio de identidad. Inténtalo de nuevo.');
-    }
+    // Primero se sincroniza el servicio de identidad (Gen 3) y luego la base local.
+    // restablecerPasswordRemoto nunca lanza: si el servicio de identidad falla, el hash
+    // local actualizado permite entrar y la sincronización se reintenta en el login.
+    await restablecerPasswordRemoto({
+      authUserId: dueno.auth_user_id ?? null,
+      email: dueno.email,
+      nombre: dueno.nombre,
+      passwordTemporal,
+    });
     await db.tx(async (tx) => {
       await restablecerPasswordLocal(tx, dueno.id, passwordTemporal);
       await auditar(tx, auditorDesdeSuperadmin(admin, cuentaId), {
