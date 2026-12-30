@@ -269,8 +269,8 @@ function FormularioProducto({
           <h1>{esEdicion ? producto!.nombre : 'Crear un producto'}</h1>
           <p className="cabecera-pagina-sub">
             {esEdicion
-              ? 'Ajusta la receta, el rendimiento o el precio. El costo y el margen se recalculan al instante.'
-              : 'Escribe los datos del producto, arma su receta y mira al instante cuánto te cuesta producirlo y cuánto ganas.'}
+              ? 'Ajusta la receta, el rendimiento o el precio.'
+              : 'Datos del producto, receta, costo y precio.'}
           </p>
         </div>
         {esEdicion && (
@@ -363,7 +363,7 @@ function FormularioProducto({
                   <SelectorEstado activo={activo} onCambiar={setActivo} />
                   <span className="campo-ayuda">
                     {activo
-                      ? 'Activo: se puede vender en Caja, Pedidos y en tu enlace público.'
+                      ? 'Activo: se puede vender en Caja, Pedidos y Encargos.'
                       : 'Inactivo: no aparece para vender, pero conservas su receta e historial.'}
                   </span>
                 </div>

@@ -92,8 +92,7 @@ export function PaginaCostos() {
           <span className="etiqueta-seccion">Números</span>
           <h1>Costos y precios</h1>
           <p className="cabecera-pagina-sub">
-            Arma la receta de cada producto con lo que te cuestan los insumos. Así sabes cuánto ganas de verdad y cuándo
-            te conviene ajustar el precio.
+            Recetas, costos y precios de tus productos.
           </p>
         </div>
         <div className="cabecera-pagina-acciones">

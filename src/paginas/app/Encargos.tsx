@@ -90,8 +90,7 @@ export function PaginaEncargos() {
           <span className="etiqueta-seccion">Día a día</span>
           <h1>Encargos</h1>
           <p className="cabecera-pagina-sub">
-            Tortas, roscones, mesas dulces y pedidos especiales. Anota la fecha de entrega y el abono para que no se te
-            pase ninguno.
+            Tortas y pedidos especiales con fecha de entrega y abono.
           </p>
         </div>
         <div className="cabecera-pagina-acciones">

@@ -8,12 +8,12 @@ Aplicación web responsive para panaderías de barrio en Colombia. Una sola apli
 
 **Para la panadería (dueño/a; el ayudante ve un subconjunto sin costos, recetas ni finanzas):**
 
-- **Inicio**: saludo, plata de la semana, meta, pedidos/encargos/entregas de hoy, alertas de margen y utilidad atribuible del mes.
+- **Inicio**: saludo, plata de la semana (chulito en Disponible, alerta en Faltante), gráfica por día con detalle al tocar, meta, pedidos y encargos con semáforo (Atrasado, Hoy, Próximo), alertas de margen y utilidad atribuible del mes.
 - **Caja**: ventas por medio de pago, gastos, fiados y abonos, corte de caja, exportación a CSV y corte en PDF, por semana.
-- **Pedidos para recoger**: cola de pedidos (pendiente → listo → entregado), pago al recoger o ya pagó, pedidos de mostrador.
+- **Pedidos para recoger**: cola de pedidos internos anotados en mostrador, llamada o WhatsApp (pendiente → listo → entregado), pago al recoger o ya pagó. El QR no recibe pedidos.
 - **Encargos**: tortas, roscones y otros pedidos especiales con abono, saldo, fecha/hora de entrega y estados.
 - **Clientes fijos (B2B)**: planes recurrentes por día/hora y entregas semanales generadas automáticamente.
-- **Clientes y QR**: enlace público `/r/{cuenta_id}`, QR descargable, consentimiento obligatorio, baja y reactivación de promociones.
+- **Clientes y QR**: enlace público `/r/{cuenta_id}` solo para registro y promociones, QR descargable, consentimiento obligatorio, baja y reactivación de promociones.
 - **Promociones de sobrantes**: asistente de campaña → mensaje → destinatarios → enlaces `wa.me` listos para enviar a mano. **No** usa la API de WhatsApp ni envía mensajes automáticamente; cada envío se confirma con “Ya envié”.
 - **Costos y precios**: insumos (precio por kilo/litro/unidad), recetas, gas, margen en pesos y % por producto, cambios de precio con motivo.
 - **Reporte de margen**, **Utilidad atribuible** (los cinco rubros del acuerdo), **Meta semanal**, **Mi cobro** (cobro mensual: infraestructura, mantenimiento y cargo variable), **Equipo**, **Turnos y auditoría**, **Ajustes**.
@@ -23,7 +23,7 @@ Aplicación web responsive para panaderías de barrio en Colombia. Una sola apli
 - `/admin`: crear panaderías (con su dueño y contraseña temporal), pausar, reactivar, eliminar (irreversible) y generar nueva contraseña temporal.
 - `/admin/cobro`: registrar el costo real mensual de Amplify/PostgreSQL, repartirlo entre cuentas activas, generar los cobros del mes y marcar pagos (`pagado` / `debe`).
 
-**Público (sin sesión):** `/login`, `/r/{cuenta_id}` (hacer pedido o recibir promociones), `/baja/{token}`.
+**Público (sin sesión):** `/login`, `/r/{cuenta_id}` (registro para recibir promociones), `/baja/{token}`.
 
 ## Tecnología
 
@@ -165,7 +165,7 @@ Cubren las reglas de costos/márgenes, utilidad atribuible, cobro (mantenimiento
 1. `npm ci && npm run build && npm test` en local.
 2. Commit y push a `main`.
 3. Seguir el despliegue en la consola de Amplify Gen 3 (o esperar a que el workflow termine). Si se agrega una tabla o columna, crear primero la migración en `migrations/` y actualizar `server/src/db/schema.sql` para que PGlite y las pruebas queden al día.
-4. Verificar en **https://ymro-flouur.amplify.app**: `/api/health` debe responder `{"ok":true,"modo_auth":"gen3"}`, el ingreso con los usuarios de demostración debe funcionar y `/r/c_01H` debe mostrar el menú público.
+4. Verificar en **https://ymro-flouur.amplify.app**: `/api/health` debe responder `{"ok":true,"modo_auth":"gen3"}`, el ingreso con los usuarios de demostración debe funcionar y `/r/c_01H` debe mostrar el formulario de registro para promociones (sin catálogo ni pedidos).
 
 ### Notas de operación
 
@@ -178,6 +178,6 @@ Cubren las reglas de costos/márgenes, utilidad atribuible, cobro (mantenimiento
 
 - La sesión de la app es una cookie `httpOnly` (`ymro_session`) con token aleatorio guardado como hash SHA-256, `SameSite=Lax`, `Secure` cuando hay HTTPS y caducidad de 7 días. En local y en AWS se usa el mismo mecanismo; la cookie solo la emite el servidor.
 - Las contraseñas locales se guardan con `scrypt` y sal aleatoria; nunca se devuelven en consultas. En AWS la fuente principal de identidad es Better Auth del backend Gen 3.
-- El formulario público `/r/{cuenta_id}` solo puede crear clientes (con consentimiento explícito) y pedidos; nunca lee clientes, caja, costos ni campañas. Solo expone el nombre de la panadería activa y sus productos activos.
+- El formulario público `/r/{cuenta_id}` solo puede crear clientes (con consentimiento explícito para promociones); nunca lee clientes, caja, costos, productos ni campañas. Solo expone el nombre de la panadería activa.
 - Los mensajes de error no filtran detalles internos; los errores de validación se muestran en español.
 - Desactivar un ayudante bloquea su ingreso (y su usuario en Better Auth si está sincronizado); pausar o eliminar una panadería bloquea a todos sus usuarios y su página pública.

@@ -50,11 +50,7 @@ export function PaginaMiCobro() {
         <div className="cabecera-pagina-titulo">
           <span className="etiqueta-seccion">Panadería</span>
           <h1>Mi cobro</h1>
-          <p className="cabecera-pagina-sub">
-            Esto es lo que le corresponde pagar a tu panadería por el servicio de YMRO-FLOUR en el mes: tu parte del
-            costo real de la infraestructura, el mantenimiento cuando aplica y el cargo variable sobre tu utilidad
-            atribuible.
-          </p>
+          <p className="cabecera-pagina-sub">Lo que le corresponde pagar a tu panadería este mes.</p>
         </div>
         <div className="cabecera-pagina-acciones">
           <NavegadorPeriodo periodo={periodo} onCambiar={setPeriodo} />
@@ -85,49 +81,39 @@ function Contenido({ d }: { d: MiCobroRespuesta }) {
   return (
     <>
       {/* ===== Total del mes ===== */}
-      <section className="tarjeta tarjeta-oscura">
-        <div className="entre entre-arriba" style={{ gap: 16 }}>
-          <div className="crecer" style={{ minWidth: 220 }}>
-            <div className="etiqueta-seccion" style={{ color: '#e0bf98', textTransform: 'capitalize' }}>
+      <section className="columna gap-12">
+        <div className="entre">
+          <div>
+            <div className="etiqueta-seccion">
               Cobro de {d.periodo_nombre} · {d.cuenta_nombre}
             </div>
-            <div className="flex" style={{ alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginTop: 6 }}>
-              <span
-                className="cifra"
-                style={{
-                  fontFamily: 'var(--fuente-titulo)',
-                  fontWeight: 700,
-                  fontSize: 'clamp(2.3rem, 1.9rem + 2.4vw, 3.3rem)',
-                  lineHeight: 1.05,
-                  color: '#fff7ea',
-                }}
-              >
-                {pesos(cobro.total_cop)}
-              </span>
-              <span style={{ color: '#ecd2b2', fontWeight: 600 }}>total del mes</span>
-            </div>
-            <p style={{ color: '#e6cdb0', marginTop: 6, fontSize: '0.9rem' }}>
+            <p className="mas-pequeno texto-2 mt-4">
               {esPagado
                 ? `Marcado como pagado${cobro.fecha_pago ? ` el ${fechaCorta(cobro.fecha_pago, true)}` : ''}.`
                 : esDeuda
-                  ? 'Este cobro ya fue generado y está pendiente de pago.'
+                  ? 'Cobro generado y pendiente de pago.'
                   : generado
-                    ? 'Cobro generado. Pronto verás aquí su estado de pago.'
-                    : 'Todavía es una estimación calculada con tus datos del mes. Cuando se genere el cobro oficial verás aquí el estado de pago.'}
+                    ? 'Cobro generado. Pronto verás su estado de pago.'
+                    : 'Estimación calculada con los datos del mes.'}
             </p>
           </div>
-          <div style={{ flex: 'none' }}>
+          <div className="flex gap-8 envolver">
             <Badge tipo={esPagado ? 'ok' : esDeuda ? 'alerta' : 'neutro'}>
               {esPagado ? <CheckCircle2 size={13} aria-hidden /> : esDeuda ? <Clock size={13} aria-hidden /> : <Info size={13} aria-hidden />}{' '}
               {estado.texto}
             </Badge>
           </div>
         </div>
-
-        <div className="grid grid-3 mt-16" style={{ gap: 10 }}>
-          <MiniDatoOscuro etiqueta="Infraestructura" valor={pesos(cobro.infraestructura_cop)} />
-          <MiniDatoOscuro etiqueta="Mantenimiento" valor={cobro.mantenimiento_aplica ? pesos(cobro.mantenimiento_cop) : 'No aplica'} />
-          <MiniDatoOscuro etiqueta="Cargo variable" valor={pesos(cobro.cargo_variable_cop)} />
+        <div className="grid grid-4">
+          <Kpi etiqueta="Total del mes" valor={pesos(cobro.total_cop)} icono={Receipt} pie="Total a pagar" />
+          <Kpi etiqueta="Infraestructura" valor={pesos(cobro.infraestructura_cop)} icono={Server} pie="Tu parte del costo real" />
+          <Kpi
+            etiqueta="Mantenimiento"
+            valor={cobro.mantenimiento_aplica ? pesos(cobro.mantenimiento_cop) : 'No aplica'}
+            icono={Wrench}
+            pie="Cada 4 meses"
+          />
+          <Kpi etiqueta="Cargo variable" valor={pesos(cobro.cargo_variable_cop)} icono={CircleDollarSign} pie="20 % de la utilidad" />
         </div>
       </section>
 
@@ -363,34 +349,6 @@ function FilaSimple({ etiqueta, valor }: { etiqueta: string; valor: number }) {
         {etiqueta}
       </span>
       <strong className={cx('cifra', valor < 0 && 'texto-rojo')}>{pesos(valor)}</strong>
-    </div>
-  );
-}
-
-function MiniDatoOscuro({ etiqueta, valor }: { etiqueta: string; valor: string }) {
-  return (
-    <div
-      style={{
-        background: 'rgba(255, 240, 220, 0.09)',
-        border: '1px solid rgba(255, 240, 220, 0.13)',
-        borderRadius: 13,
-        padding: '11px 13px',
-      }}
-    >
-      <div
-        style={{
-          fontSize: '0.72rem',
-          fontWeight: 700,
-          letterSpacing: '0.04em',
-          textTransform: 'uppercase',
-          color: '#dcbf9c',
-        }}
-      >
-        {etiqueta}
-      </div>
-      <div className="titulo-display cifra" style={{ fontSize: '1.3rem', fontWeight: 700, color: '#fff7ea', marginTop: 3 }}>
-        {valor}
-      </div>
     </div>
   );
 }

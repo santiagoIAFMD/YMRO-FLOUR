@@ -64,8 +64,7 @@ export function PaginaAdminCobro() {
           <span className="etiqueta-seccion">Administración YMRO-FLOUR</span>
           <h1>Cobro e infraestructura</h1>
           <p className="cabecera-pagina-sub">
-            Registra el costo real mensual de Amplify y la base de datos, repártelo entre las panaderías activas y
-            genera los cobros del mes. Aquí también marcas quién ya pagó y quién debe.
+            Costo real de infraestructura, cobros del mes y estado de pago.
           </p>
         </div>
         <div className="cabecera-pagina-acciones">

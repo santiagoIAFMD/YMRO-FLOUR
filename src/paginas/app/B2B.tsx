@@ -98,8 +98,7 @@ export function PaginaB2B() {
           <span className="etiqueta-seccion">Día a día</span>
           <h1>Clientes fijos</h1>
           <p className="cabecera-pagina-sub">
-            Cafeterías, fondas, oficinas o iglesias que te compran todas las semanas. Aquí llevas tus planes de entrega
-            recurrente y las entregas de cada semana.
+            Entregas recurrentes a cafeterías, fondas y otros clientes fijos.
           </p>
         </div>
         <div className="cabecera-pagina-acciones">

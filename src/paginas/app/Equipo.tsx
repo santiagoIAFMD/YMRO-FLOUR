@@ -27,6 +27,7 @@ import {
   Cargando,
   ErrorCaja,
   Hoja,
+  Plegable,
   Truco,
   cx,
 } from '../../componentes/ui';
@@ -59,8 +60,7 @@ export function PaginaEquipo() {
           <span className="etiqueta-seccion">Panadería</span>
           <h1>Equipo</h1>
           <p className="cabecera-pagina-sub">
-            Administra a las personas que entran a tu panadería. Tú, como dueño, ves todo; los ayudantes solo ven lo del
-            día a día y no pueden entrar a costos, finanzas ni ajustes.
+            Personas que entran a tu panadería y lo que puede hacer cada una.
           </p>
         </div>
         <div className="cabecera-pagina-acciones">
@@ -102,39 +102,32 @@ export function PaginaEquipo() {
             </div>
 
             <div className="columna gap-16">
-              <div className="tarjeta">
-                <div className="tarjeta-cabecera">
-                  <h3>
-                    <ShieldCheck size={19} aria-hidden /> Qué puede hacer cada rol
-                  </h3>
-                </div>
-                <div className="columna gap-12">
-                  <div className="flex gap-10" style={{ alignItems: 'flex-start' }}>
-                    <span className="icono-circulo dorado" style={{ flex: 'none' }}>
-                      <UserRoundCheck size={18} aria-hidden />
+              <Plegable titulo="Qué puede hacer cada rol" resumen="Dueño/a y ayudante" icono={ShieldCheck}>
+                <div className="flex gap-10" style={{ alignItems: 'flex-start' }}>
+                  <span className="icono-circulo dorado" style={{ flex: 'none' }}>
+                    <UserRoundCheck size={18} aria-hidden />
+                  </span>
+                  <div>
+                    <strong style={{ display: 'block', fontSize: '0.93rem' }}>Dueño/a</strong>
+                    <span className="mas-pequeno texto-2">
+                      Todo: caja, pedidos, encargos, clientes, promociones, costos, margen, utilidad, meta, cobro,
+                      equipo, auditoría y ajustes.
                     </span>
-                    <div>
-                      <strong style={{ display: 'block', fontSize: '0.93rem' }}>Dueño/a</strong>
-                      <span className="mas-pequeno texto-2">
-                        Todo: caja, pedidos, encargos, clientes fijos, clientes y QR, promociones, costos y precios,
-                        reporte de margen, utilidad atribuible, meta semanal, mi cobro, equipo, auditoría y ajustes.
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex gap-10" style={{ alignItems: 'flex-start' }}>
-                    <span className="icono-circulo" style={{ flex: 'none' }}>
-                      <UserRound size={18} aria-hidden />
-                    </span>
-                    <div>
-                      <strong style={{ display: 'block', fontSize: '0.93rem' }}>Ayudante</strong>
-                      <span className="mas-pequeno texto-2">
-                        Lo del día a día: registrar ventas, gastos y fiados, manejar pedidos, encargos, entregas de
-                        clientes fijos y ver clientes y QR. Ve los productos con su precio, pero no sus costos ni recetas.
-                      </span>
-                    </div>
                   </div>
                 </div>
-              </div>
+                <div className="flex gap-10" style={{ alignItems: 'flex-start' }}>
+                  <span className="icono-circulo" style={{ flex: 'none' }}>
+                    <UserRound size={18} aria-hidden />
+                  </span>
+                  <div>
+                    <strong style={{ display: 'block', fontSize: '0.93rem' }}>Ayudante</strong>
+                    <span className="mas-pequeno texto-2">
+                      Lo del día a día: ventas, gastos, fiados, pedidos, encargos, clientes fijos y QR. No ve costos,
+                      recetas ni ajustes.
+                    </span>
+                  </div>
+                </div>
+              </Plegable>
 
               <Truco>
                 <strong>Cada panadería es independiente.</strong> Los usuarios que creas aquí solo ven la información de

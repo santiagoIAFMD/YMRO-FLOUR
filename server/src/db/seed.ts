@@ -994,7 +994,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
     pagoEstado: 'pagado',
     medio: 'nequi',
     estado: 'listo',
-    origen: 'publico',
+    origen: 'mostrador',
     items: [
       ['Pandebono', 6],
       ['Almojábana', 2],
@@ -1013,7 +1013,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
     pagoEstado: 'al_recoger',
     medio: 'efectivo',
     estado: 'pendiente',
-    origen: 'publico',
+    origen: 'mostrador',
     items: [
       ['Buñuelo', 4],
       ['Pastel de pollo', 2],
@@ -1048,7 +1048,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
     pagoEstado: 'al_recoger',
     medio: 'daviplata',
     estado: 'pendiente',
-    origen: 'publico',
+    origen: 'mostrador',
     items: [
       ['Almojábana', 10],
       ['Pandebono', 10],
@@ -1369,7 +1369,7 @@ async function seedElTrigal(tx: Consultable, admin: ContextoAuditor) {
     pagoEstado: 'al_recoger',
     medio: 'efectivo',
     estado: 'pendiente',
-    origen: 'publico',
+    origen: 'mostrador',
     items: [
       ['Pan aliñado', 6],
       ['Roscón', 2],

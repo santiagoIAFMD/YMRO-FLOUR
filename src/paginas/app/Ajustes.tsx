@@ -3,8 +3,6 @@ import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Calculator,
-  CheckCircle2,
-  Info,
   Lock,
   Megaphone,
   Save,
@@ -19,12 +17,11 @@ import { useTitulo } from '../../lib/hooks';
 import { pesos, porcentaje } from '../../lib/formato';
 import type { ConfigCuenta } from '../../lib/tipos';
 import {
-  Alerta,
   Badge,
   Boton,
-  Campo,
   Cargando,
   ErrorCaja,
+  Plegable,
   cx,
 } from '../../componentes/ui';
 import { useToast } from '../../componentes/Toast';
@@ -45,8 +42,7 @@ export function PaginaAjustes() {
           <span className="etiqueta-seccion">Panadería</span>
           <h1>Ajustes</h1>
           <p className="cabecera-pagina-sub">
-            Preferencias de tu panadería para el margen mínimo saludable y los avisos de promociones. Solo el dueño puede
-            cambiarlas.
+            Margen mínimo y avisos de promociones.
           </p>
         </div>
       </header>
@@ -175,9 +171,8 @@ function Contenido({ config }: { config: ConfigCuenta }) {
                 <span className="campo-error">{errores.margen}</span>
               ) : (
                 <span className="campo-ayuda">
-                  Un producto está “saludable” si su margen es igual o mayor a este porcentaje. Se usa en el reporte de
-                  margen, en Inicio y en las fichas de producto. Hoy está en <strong>{porcentaje(config.margen_minimo_porcentaje)}</strong>;
-                  puedes poner entre 0 % y 90 %.
+                  Un producto es “saludable” si su margen llega a este porcentaje. Hoy está en{' '}
+                  <strong>{porcentaje(config.margen_minimo_porcentaje)}</strong> (puedes poner entre 0 % y 90 %).
                 </span>
               )}
               {margenValido && margenNum !== config.margen_minimo_porcentaje && (
@@ -227,9 +222,8 @@ function Contenido({ config }: { config: ConfigCuenta }) {
                 <span className="campo-error">{errores.limite}</span>
               ) : (
                 <span className="campo-ayuda">
-                  Es una recomendación para no cansar a tus clientes con demasiados mensajes de WhatsApp: si creas más
-                  campañas que este número en un día, la aplicación te muestra un aviso, pero no te bloquea. Puedes poner
-                  de 0 a 10. Con 0 te avisamos en cada campaña del día. Hoy está en <strong>{config.limite_campanas_dia}</strong>.
+                  Si creas más campañas que este número en un día, te mostramos un aviso sin bloquearte. Hoy está en{' '}
+                  <strong>{config.limite_campanas_dia}</strong> (de 0 a 10; 0 avisa siempre).
                 </span>
               )}
             </div>
@@ -248,40 +242,39 @@ function Contenido({ config }: { config: ConfigCuenta }) {
         </form>
 
         {/* ===== Reglas fijas ===== */}
-        <div className="tarjeta">
-          <div className="tarjeta-cabecera">
-            <h3>
-              <Lock size={19} aria-hidden /> Fijos del acuerdo con YMRO-FLOUR
-            </h3>
-            <span className="mas-pequeno texto-3">No se editan desde aquí</span>
-          </div>
+        <Plegable
+          titulo="Fijos del acuerdo con YMRO-FLOUR"
+          resumen="Cargo variable, mantenimiento e infraestructura"
+          icono={Lock}
+        >
           <div className="lista">
             <FilaFija
               icono={Target}
               titulo="Cargo variable"
-              valor={`${porcentaje(config.porcentaje_cargo_variable, 0)} de la utilidad atribuible positiva`}
+              valor={`${porcentaje(config.porcentaje_cargo_variable, 0)} de la utilidad positiva`}
               detalle={`Con tope de ${pesos(config.tope_cargo_variable_cop)} al mes. Solo se cobra si la utilidad del mes es positiva.`}
             />
             <FilaFija
               icono={Calculator}
               titulo="Mantenimiento"
               valor={`${pesos(config.mantenimiento_cop)} cada 4 meses`}
-              detalle="Se cobra en los meses 4, 8, 12… contados desde el mes en que se creó tu panadería. El resto de meses no tiene costo de mantenimiento."
+              detalle="Se cobra en los meses 4, 8, 12… contados desde la creación de tu panadería."
             />
             <FilaFija
               icono={Store}
               titulo="Infraestructura"
               valor="Costo real de Amplify"
-              detalle="El costo real del mes se reparte en partes iguales entre las panaderías activas. Lo ves en Mi cobro."
+              detalle="El costo real del mes se reparte en partes iguales entre las panaderías activas."
             />
           </div>
-          <div className="tarjeta-pie flex entre envolver">
-            <span>Los valores de tu cobro mensual los puedes revisar cuando quieras.</span>
-            <Link to="/app/cobro" className="enlace-boton mas-pequeno">
-              Ver mi cobro
+          <p className="mas-pequeno texto-2">
+            Revisa los valores de tu cobro mensual en{' '}
+            <Link to="/app/cobro" className="enlace-boton">
+              Mi cobro
             </Link>
-          </div>
-        </div>
+            . Si tienes dudas, escríbele a YMRO-FLOUR.
+          </p>
+        </Plegable>
       </div>
 
       {/* ===== Columna lateral ===== */}
@@ -318,63 +311,20 @@ function Contenido({ config }: { config: ConfigCuenta }) {
           </div>
         </div>
 
-        <div className="tarjeta">
-          <div className="tarjeta-cabecera">
-            <h3>
-              <ShieldCheck size={19} aria-hidden /> Privacidad de tus datos
-            </h3>
-          </div>
-          <div className="columna gap-10">
-            <p className="texto-2" style={{ fontSize: '0.9rem', lineHeight: 1.5 }}>
-              Toda la información de tu panadería —ventas, gastos, clientes, pedidos, recetas y usuarios— está separada de
-              las demás panaderías. Nadie de otro negocio puede verla ni escribir en ella.
-            </p>
-            <p className="texto-2" style={{ fontSize: '0.9rem', lineHeight: 1.5 }}>
-              La aplicación nunca envía mensajes de WhatsApp por ti: solo abre el chat con el texto listo para que tú lo
-              envíes.
-            </p>
-            <p className="texto-2" style={{ fontSize: '0.9rem', lineHeight: 1.5 }}>
-              Cada movimiento queda registrado en la bitácora con la persona que lo hizo y la hora.
-            </p>
-          </div>
-        </div>
-
-        <Alerta tipo="info" icono={Info}>
-          <strong>¿Necesitas cambiar algo que no está aquí?</strong> La infraestructura, el mantenimiento y el cargo
-          variable hacen parte del acuerdo con YMRO-FLOUR. Escríbele a YMRO-FLOUR si tienes dudas sobre tu cobro.
-        </Alerta>
-
-        <div className="tarjeta">
-          <div className="tarjeta-cabecera">
-            <h3>
-              <CheckCircle2 size={19} aria-hidden /> Atajos útiles
-            </h3>
-          </div>
-          <div className="columna gap-6">
-            <Link to="/app/costos" className="ficha-producto">
-              <span className="icono-circulo">
-                <Calculator size={18} aria-hidden />
-              </span>
-              <span className="crecer">
-                <span className="ficha-producto-nombre" style={{ display: 'block' }}>
-                  Costos y precios
-                </span>
-                <span className="mas-pequeno texto-2">Insumos, recetas y márgenes por producto</span>
-              </span>
-            </Link>
-            <Link to="/app/promociones" className="ficha-producto">
-              <span className="icono-circulo dorado">
-                <Megaphone size={18} aria-hidden />
-              </span>
-              <span className="crecer">
-                <span className="ficha-producto-nombre" style={{ display: 'block' }}>
-                  Promociones de sobrantes
-                </span>
-                <span className="mas-pequeno texto-2">Campañas por WhatsApp con enlace de baja</span>
-              </span>
-            </Link>
-          </div>
-        </div>
+        <Plegable
+          titulo="Privacidad de tus datos"
+          resumen="Tu información separada y cada movimiento en la bitácora"
+          icono={ShieldCheck}
+        >
+          <p className="texto-2" style={{ fontSize: '0.9rem', lineHeight: 1.5 }}>
+            La información de tu panadería está separada de las demás. Ningún otro negocio puede verla ni escribir en
+            ella.
+          </p>
+          <p className="texto-2" style={{ fontSize: '0.9rem', lineHeight: 1.5 }}>
+            La aplicación nunca envía mensajes de WhatsApp por ti: abre el chat con el texto listo para que tú lo envíes.
+            Cada movimiento queda en la bitácora con quién lo hizo y a qué hora.
+          </p>
+        </Plegable>
       </div>
     </section>
   );

@@ -57,8 +57,7 @@ export function PaginaPromociones() {
           <span className="etiqueta-seccion">Crecimiento</span>
           <h1>Promociones de sobrantes</h1>
           <p className="cabecera-pagina-sub">
-            Cuando te quede producción del día, arma una campaña y escríbeles por WhatsApp a los clientes que aceptaron
-            recibir promociones. Tú envías los mensajes uno a uno; la aplicación no escribe por ti.
+            Campañas de sobrantes por WhatsApp. Tú envías cada mensaje.
           </p>
         </div>
         <div className="cabecera-pagina-acciones">
@@ -77,7 +76,7 @@ export function PaginaPromociones() {
       ) : (
         <>
           <section className="grid grid-kpi">
-            <Kpi etiqueta="Clientes que aceptan promociones" valor={d.clientes_aceptan} icono={Users} tono={d.clientes_aceptan > 0 ? 'verde' : undefined} />
+            <Kpi etiqueta="Aceptan promociones" valor={d.clientes_aceptan} icono={Users} tono={d.clientes_aceptan > 0 ? 'verde' : undefined} />
             <Kpi etiqueta="Campañas creadas hoy" valor={`${d.campanas_hoy} de ${d.limite_campanas_dia}`} icono={Megaphone} />
             <Kpi etiqueta="Campañas en total" valor={d.campanas.length} icono={Sparkles} />
           </section>

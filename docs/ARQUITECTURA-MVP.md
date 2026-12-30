@@ -102,7 +102,7 @@ El costo no se guarda en `productos`: se recalcula con el precio vigente de los 
 
 | Tabla | Campos principales | cuenta_id |
 |---|---|---|
-| `pedidos` | `id`, `cuenta_id`, `codigo` (`P-XXXX`), `cliente_nombre`, `cliente_whatsapp`, `fecha_recogida`, `hora_recogida`, `pago_estado` (`al_recoger`/`pagado`), `medio_pago`, `estado` (`pendiente`/`listo`/`entregado`/`cancelado`), `nota`, `total`, `origen` (`publico`/`mostrador`), `venta_id`, `creado_por`, `creado_en`, `actualizado_en`, `entregado_en`. Único `(cuenta_id, codigo)` | Sí |
+| `pedidos` | `id`, `cuenta_id`, `codigo` (`P-XXXX`), `cliente_nombre`, `cliente_whatsapp`, `fecha_recogida`, `hora_recogida`, `pago_estado` (`al_recoger`/`pagado`), `medio_pago`, `estado` (`pendiente`/`listo`/`entregado`/`cancelado`), `nota`, `total`, `origen` (`mostrador`; `publico` queda solo como valor histórico en datos viejos), `venta_id`, `creado_por`, `creado_en`, `actualizado_en`, `entregado_en`. Único `(cuenta_id, codigo)` | Sí |
 | `pedido_items` | `id`, `cuenta_id`, `pedido_id`, `producto_id`, `nombre_producto`, `cantidad`, `precio_unitario`, `costo_unitario` | Sí |
 | `pedidos_b2b` | `id`, `cuenta_id`, `cliente_nombre`, `tipo` (`cafe`/`fonda`/`oficina`/`iglesia`/`otro`), `contacto`, `whatsapp`, `nota`, `dias_semana` (`smallint[]`, 1=lunes…7=domingo), `hora_entrega`, `activo`, `creado_por`, `creado_en`, `actualizado_en` | Sí |
 | `pedidos_b2b_items` | `id`, `cuenta_id`, `pedido_b2b_id`, `producto_id`, `cantidad`, `precio_unitario` | Sí |
@@ -112,7 +112,7 @@ El costo no se guarda en `productos`: se recalcula con el precio vigente de los 
 
 **Reglas:**
 
-- **Pedidos:** el cliente arma el pedido desde `/r/{cuenta_id}` (o el panadero desde el mostrador). El servidor valida productos activos de esa cuenta y toma los precios de la base; nunca confía en precios del cliente. Al marcar `entregado`, si el pedido estaba “paga al recoger” se pide el medio de pago y se crea la venta (`origen = pedido`). Si ya estaba pagado, se usa el medio declarado. El pedido se puede marcar `listo`, `entregado` o `cancelado`.
+- **Pedidos:** son pedidos internos de la panadería: el panadero los anota en el mostrador, por llamada o por WhatsApp desde `/app/pedidos`. El QR y la página pública `/r/{cuenta_id}` son solo para que los clientes se registren y reciban promociones; no muestran productos ni reciben pedidos. El servidor valida productos activos de esa cuenta y toma los precios de la base; nunca confía en precios del cliente. Al marcar `entregado`, si el pedido estaba “paga al recoger” se pide el medio de pago y se crea la venta (`origen = pedido`). Si ya estaba pagado, se usa el medio declarado. El pedido se puede marcar `listo`, `entregado` o `cancelado`.
 - **B2B:** cada fila de `pedidos_b2b` es un cliente fijo con su pedido recurrente. Al consultar una semana, el servidor genera de forma idempotente las entregas que faltan según `dias_semana` (una entrega por plan y fecha). Si el plan se edita o pausa, se eliminan las entregas futuras aún `programada` y se regeneran al consultar. Marcar `entregada` crea la venta (`origen = b2b`) una sola vez. `pago_estado` es manual por entrega.
 - **Encargos:** el abono se registra como venta al crear el encargo; al entregar se registra el saldo (`valor − abono`) como venta (`origen = encargo`) si es mayor que cero. Un encargo con abono no se puede cancelar desde la app (evita descuadrar caja). Los recordatorios se calculan con la fecha de entrega y se muestran en Inicio y en Encargos.
 
@@ -154,7 +154,7 @@ Para un periodo mensual (`YYYY-MM`, fechas en Bogotá):
 | Ruta | Pantalla | Qué hace |
 |---|---|---|
 | `/login` | Ingreso | Email y contraseña. En modo local muestra accesos de demostración. |
-| `/r/:cuentaId` | Página de la panadería | Dos pestañas: **Hacer pedido** (menú, cantidades, nombre, WhatsApp, fecha/hora, pago al recoger o ya pagó) y **Recibir promociones** (nombre, WhatsApp, casilla obligatoria de consentimiento). No muestra el nombre de la panadería en la URL. |
+| `/r/:cuentaId` | Registro para promociones | Un solo formulario: nombre, WhatsApp y casilla obligatoria de consentimiento para recibir promociones de la panadería. No muestra productos, precios ni pedidos; no muestra el nombre de la panadería en la URL. |
 | `/baja/:token` | Baja de promociones | Confirma la baja con un clic usando el enlace personal del mensaje. |
 
 ### Superadmin
@@ -168,9 +168,9 @@ Para un periodo mensual (`YYYY-MM`, fechas en Bogotá):
 
 | Ruta | Pantalla | Qué hace |
 |---|---|---|
-| `/app` | Inicio | Saludo, plata de la semana, meta, pedidos/encargos/entregas B2B de hoy, alertas de margen y utilidad atribuible del mes. |
+| `/app` | Inicio | Saludo, plata de la semana (con chulito en Disponible y alerta en Faltante), gráfica por día con detalle al tocar/hacer clic, meta, pedidos/encargos (con estados Atrasado/Hoy/Próximo y semáforo) y entregas B2B de hoy, alertas de margen y utilidad atribuible del mes. |
 | `/app/caja` | Caja de la semana | Semana navegable, vendido/gastado/disponible/fiados, ventas por medio de pago, movimientos, registrar venta y gasto, fiados y abonos, exportar Excel (CSV) y corte PDF. |
-| `/app/pedidos` | Pedidos para recoger | Cola de pedidos (pendiente, listo, entregado), pago al recoger o ya pagó, nuevo pedido de mostrador, entrega y cobro. |
+| `/app/pedidos` | Pedidos para recoger | Cola de pedidos internos anotados en mostrador, llamada o WhatsApp (pendiente, listo, entregado), pago al recoger o ya pagó, nuevo pedido de mostrador, entrega y cobro. |
 | `/app/encargos` | Encargos | Tortas, roscones y otros: fecha de entrega, abono, saldo, recordatorios, estados y entrega. |
 | `/app/b2b` | Clientes fijos | Planes recurrentes por día/hora y lista de entregas de la semana con estado de pago. |
 | `/app/clientes` | Clientes del barrio | QR y URL de la cuenta, lista de clientes con consentimiento, búsqueda, baja/reactivación manual. |
@@ -237,13 +237,12 @@ El `cuenta_id` de la URL identifica la panadería, pero el endpoint solo puede:
 
 | Método y ruta | Permitido | Campos expuestos / validados |
 |---|---|---|
-| `GET /api/public/cuentas/:cuentaId` | Leer datos mínimos de la cuenta y su menú | `cuenta.id`, `cuenta.nombre`, `cuenta.activa`, productos activos con `id`, `nombre`, `categoria`, `precio_venta`. Nada de costos, recetas, clientes, ventas, caja, campañas ni configuración. |
+| `GET /api/public/cuentas/:cuentaId` | Leer datos mínimos de la cuenta | Solo `cuenta.id`, `cuenta.nombre`, `cuenta.activa`. Nada de productos, precios, costos, recetas, clientes, ventas, caja, campañas ni configuración. |
 | `POST /api/public/cuentas/:cuentaId/clientes` | Crear un cliente | Solo `nombre`, `whatsapp`, `acepta_promociones` (debe ser `true`). El servidor normaliza el teléfono, guarda `fecha_consentimiento = now()` y genera `token_baja`. No devuelve la lista ni datos de otros clientes. |
-| `POST /api/public/cuentas/:cuentaId/pedidos` | Crear un pedido | Solo ítems con productos activos de esa cuenta; el servidor toma precios y costos de la base. No permite leer pedidos ni ventas. |
 | `GET /api/public/baja/:token` | Consultar el token de baja | Devuelve solo el nombre de la panadería y si ya está dado de baja. |
 | `POST /api/public/baja/:token` | Dar de baja | Marca `acepta_promociones = false` y `fecha_baja = now()`. No devuelve datos del cliente. |
 
-Si la cuenta está pausada o eliminada, los endpoints públicos responden 404/403 con un mensaje genérico (“Esta panadería no está recibiendo pedidos por ahora”).
+No existe endpoint público para crear pedidos: los pedidos se anotan con sesión desde `/app/pedidos`. Si la cuenta está pausada o eliminada, los endpoints públicos responden 404 con un mensaje genérico (“Esta panadería no está disponible por ahora”).
 
 ### 4.4 Matriz de permisos
 

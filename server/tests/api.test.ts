@@ -97,19 +97,22 @@ after(async () => {
   await db.cerrar();
 });
 
-test('enlace público: menú sin costos, registro con consentimiento y pedido con precios del servidor', async () => {
-  const menu = await pedir('GET', '/api/public/cuentas/c_01H');
-  assert.equal(menu.status, 200);
-  assert.equal(menu.json.cuenta.nombre, 'Panadería La Espiga');
-  assert.ok(menu.json.productos.length >= 8);
-  for (const p of menu.json.productos) {
-    assert.deepEqual(Object.keys(p).sort(), ['categoria', 'id', 'nombre', 'precio_venta']);
-  }
-  ctx.pandebono = menu.json.productos.find((p: any) => p.nombre === 'Pandebono');
-  ctx.pastel = menu.json.productos.find((p: any) => p.nombre === 'Pastel de pollo');
-  ctx.trigalMenu = await pedir('GET', '/api/public/cuentas/c_02H');
-  assert.equal(ctx.trigalMenu.json.cuenta.nombre, 'Panadería El Trigal');
-  ctx.productoTrigal = ctx.trigalMenu.json.productos[0];
+test('enlace público: solo nombre de la panadería y registro con consentimiento (sin menú ni pedidos)', async () => {
+  // Los productos se consultan con sesión: el público no ve precios ni catálogo.
+  const productosEspiga = await maria('GET', '/api/app/productos');
+  ctx.pandebono = productosEspiga.json.productos.find((p: any) => p.nombre === 'Pandebono');
+  ctx.pastel = productosEspiga.json.productos.find((p: any) => p.nombre === 'Pastel de pollo');
+  const productosTrigal = await carlos('GET', '/api/app/productos');
+  ctx.productoTrigal = productosTrigal.json.productos[0];
+
+  const publico = await pedir('GET', '/api/public/cuentas/c_01H');
+  assert.equal(publico.status, 200);
+  assert.equal(publico.json.cuenta.nombre, 'Panadería La Espiga');
+  assert.deepEqual(Object.keys(publico.json).sort(), ['cuenta']);
+  assert.equal(publico.json.productos, undefined, 'el enlace público no expone productos');
+  const trigal = await pedir('GET', '/api/public/cuentas/c_02H');
+  assert.equal(trigal.json.cuenta.nombre, 'Panadería El Trigal');
+  assert.equal(trigal.json.productos, undefined);
 
   // El registro público exige aceptar promociones y no permite consultar clientes.
   let r = await pedir('POST', '/api/public/cuentas/c_01H/clientes', {
@@ -134,21 +137,32 @@ test('enlace público: menú sin costos, registro con consentimiento y pedido co
   assert.equal(listar.status, 404, 'el público no puede listar clientes');
   const listarPedidos = await pedir('GET', '/api/public/cuentas/c_01H/pedidos');
   assert.equal(listarPedidos.status, 404, 'el público no puede listar pedidos');
+  const crearPedidoPublico = await pedir('POST', '/api/public/cuentas/c_01H/pedidos', {
+    body: {
+      cliente_nombre: 'No debe poder',
+      fecha_recogida: hoy,
+      hora_recogida: '17:00',
+      pago_estado: 'al_recoger',
+      medio_pago: 'efectivo',
+      items: [{ producto_id: ctx.pandebono.id, cantidad: 1 }],
+    },
+  });
+  assert.equal(crearPedidoPublico.status, 404, 'el enlace público ya no recibe pedidos');
   const cuentaPausada = await pedir('GET', '/api/public/cuentas/no_existe');
   assert.equal(cuentaPausada.status, 404);
 });
 
-test('enlace público: pedido para recoger calcula el total en el servidor y rechaza productos ajenos', async () => {
+test('pedidos de la panadería: calcula el total en el servidor y rechaza productos ajenos o datos inválidos', async () => {
   const basePedido = {
-    cliente_nombre: 'Pedido Público',
+    cliente_nombre: 'Pedido Mostrador',
     cliente_whatsapp: '3005550001',
     fecha_recogida: hoy,
     hora_recogida: '17:00',
     pago_estado: 'al_recoger',
     medio_pago: 'efectivo',
   };
-  // Aunque el cliente intente enviar un total o un precio, se ignora.
-  let r = await pedir('POST', '/api/public/cuentas/c_01H/pedidos', {
+  // Aunque se envíe un total o un precio, se ignora: se cobra lo que diga la base.
+  let r = await maria('POST', '/api/app/pedidos', {
     body: {
       ...basePedido,
       total: 1,
@@ -159,19 +173,21 @@ test('enlace público: pedido para recoger calcula el total en el servidor y rec
     },
   });
   assert.equal(r.status, 201, r.texto);
-  assert.equal(r.json.total, 3 * ctx.pandebono.precio_venta + 2 * ctx.pastel.precio_venta);
-  assert.match(r.json.codigo, /^P-/);
-  ctx.pedidoPublico = { codigo: r.json.codigo };
+  assert.equal(r.json.pedido.total, 3 * ctx.pandebono.precio_venta + 2 * ctx.pastel.precio_venta);
+  assert.match(r.json.pedido.codigo, /^P-/);
+  assert.equal(r.json.pedido.origen, 'mostrador');
+  ctx.pedidoMostrador = { codigo: r.json.pedido.codigo };
+  ctx.pedidoId = r.json.pedido.id;
 
-  r = await pedir('POST', '/api/public/cuentas/c_01H/pedidos', {
+  r = await maria('POST', '/api/app/pedidos', {
     body: { ...basePedido, items: [{ producto_id: ctx.productoTrigal.id, cantidad: 1 }] },
   });
   assert.equal(r.status, 400, 'producto de otra panadería');
-  r = await pedir('POST', '/api/public/cuentas/c_01H/pedidos', {
+  r = await maria('POST', '/api/app/pedidos', {
     body: { ...basePedido, fecha_recogida: '2020-01-01', items: [{ producto_id: ctx.pandebono.id, cantidad: 1 }] },
   });
   assert.equal(r.status, 400, 'fecha pasada');
-  r = await pedir('POST', '/api/public/cuentas/c_01H/pedidos', {
+  r = await maria('POST', '/api/app/pedidos', {
     body: { ...basePedido, items: [{ producto_id: ctx.pandebono.id, cantidad: 1.5 }] },
   });
   assert.equal(r.status, 400, 'cantidad no entera');
@@ -234,17 +250,17 @@ test('sesión y permisos: sin sesión 401, ayudante limitado, dueño completo', 
 });
 
 test('aislamiento por cuenta: La Espiga y El Trigal no se ven ni se tocan entre sí', async () => {
-  // La dueña ve el pedido público en su bandeja y lo puede trabajar.
+  // La dueña ve el pedido de mostrador en su bandeja y lo puede trabajar.
   let r = await maria('GET', '/api/app/pedidos');
   assert.equal(r.status, 200);
-  const pedido = r.json.pedidos.find((p: any) => p.codigo === ctx.pedidoPublico.codigo);
-  assert.ok(pedido, 'el pedido público aparece en la bandeja de La Espiga');
-  assert.equal(pedido.origen, 'publico');
-  ctx.pedidoId = pedido.id;
+  const pedido = r.json.pedidos.find((p: any) => p.codigo === ctx.pedidoMostrador.codigo);
+  assert.ok(pedido, 'el pedido de la panadería aparece en la bandeja de La Espiga');
+  assert.equal(pedido.origen, 'mostrador');
+  assert.equal(pedido.id, ctx.pedidoId);
 
   // El Trigal no ve ese pedido ni lo puede consultar o modificar.
   r = await carlos('GET', '/api/app/pedidos');
-  assert.ok(r.json.pedidos.every((p: any) => p.codigo !== ctx.pedidoPublico.codigo));
+  assert.ok(r.json.pedidos.every((p: any) => p.codigo !== ctx.pedidoMostrador.codigo));
   r = await carlos('GET', `/api/app/pedidos/${ctx.pedidoId}`);
   assert.equal(r.status, 404);
   r = await carlos('PATCH', `/api/app/pedidos/${ctx.pedidoId}/estado`, { estado: 'listo' });
@@ -361,7 +377,7 @@ test('utilidad atribuible: sobrantes, pedidos, b2b, encargos y margen corregido 
   );
   assert.equal(base.total, sumaComponentes(base));
 
-  // 1) Pedido público ya entregado en la prueba anterior: total − costo congelado de sus ítems.
+  // 1) Pedido de la panadería ya entregado en la prueba anterior: total − costo congelado de sus ítems.
   const costosPedido = 3 * ctx.pandebonoCompleto.costo_unitario + 2 * ctx.pastelCompleto.costo_unitario;
   const totalPedido = 3 * ctx.pandebonoCompleto.precio_venta + 2 * ctx.pastelCompleto.precio_venta;
   const esperadoPedido = redondear(totalPedido - costosPedido);
@@ -555,7 +571,6 @@ test('promociones: solo clientes con consentimiento vigente, baja y reactivació
   });
   assert.equal(r.status, 400, 'un cliente dado de baja no recibe campañas');
   // Un cliente de otra panadería tampoco.
-  const menuTrigal = ctx.trigalMenu.json;
   r = await carlos('POST', '/api/app/campanas', {
     body: {
       producto_id: ctx.productoTrigal.id,
@@ -568,7 +583,6 @@ test('promociones: solo clientes con consentimiento vigente, baja y reactivació
     },
   });
   assert.equal(r.status, 400, 'no se puede usar un cliente de otra panadería');
-  assert.ok(menuTrigal.productos.length > 0);
 
   // El dueño puede dar de baja y reactivar; el ayudante no.
   r = await maria('PATCH', `/api/app/clientes/${ctx.aceptan[0].id}/baja`, {});

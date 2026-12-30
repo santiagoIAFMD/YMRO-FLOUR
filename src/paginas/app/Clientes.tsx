@@ -105,8 +105,7 @@ export function PaginaClientes() {
           <span className="etiqueta-seccion">Día a día</span>
           <h1>Clientes y QR</h1>
           <p className="cabecera-pagina-sub">
-            Aquí ves a los vecinos que se registraron desde tu enlace público, quiénes aceptan promociones y tu código QR
-            para imprimir en el mostrador.
+            Vecinos registrados, permisos de promociones y tu código QR.
           </p>
         </div>
       </header>
@@ -134,17 +133,17 @@ export function PaginaClientes() {
               </div>
               <TarjetaQR cuentaId={cuentaId} nombre={nombreCuenta} />
               <div className="tarjeta-pie">
-                Tus clientes escanean el QR o abren el enlace, hacen su pedido para recoger y, si quieren, se registran
-                para recibir promociones. Desde aquí solo se ve el nombre de tu panadería y tus productos activos con su
-                precio.
+                Tus clientes escanean el QR o abren el enlace y se registran para recibir promociones por WhatsApp. La
+                página pública solo muestra el nombre de tu panadería y el formulario de registro; no muestra productos ni
+                precios.
               </div>
             </div>
 
             <div className="columna gap-16">
               <Truco>
-                <strong>Imprime el QR y pégalo en la caja.</strong> Cada cliente que lo escanee puede hacer un pedido
-                para recoger y decidir si quiere recibir tus promociones por WhatsApp. Tú decides a quién le escribes;
-                la aplicación nunca envía mensajes sola.
+                <strong>Imprime el QR y pégalo en la caja.</strong> Cada cliente que lo escanee puede registrarse para
+                recibir tus promociones por WhatsApp. Tú decides a quién le escribes; la aplicación nunca envía mensajes
+                sola.
               </Truco>
               <div className="tarjeta">
                 <div className="tarjeta-cabecera">

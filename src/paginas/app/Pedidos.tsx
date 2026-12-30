@@ -8,9 +8,7 @@ import {
   PackageCheck,
   Phone,
   Plus,
-  QrCode,
   ShoppingBag,
-  Store,
   XCircle,
 } from 'lucide-react';
 import { api, mensajeError, qs } from '../../lib/api';
@@ -76,8 +74,7 @@ export function PaginaPedidos() {
           <span className="etiqueta-seccion">Día a día</span>
           <h1>Pedidos para recoger</h1>
           <p className="cabecera-pagina-sub">
-            Los pedidos que hacen tus clientes desde el QR o que anotas en el mostrador. Márcalos listos cuando estén y
-            entrégalos cuando se los lleves.
+            Pedidos de mostrador, llamada o WhatsApp, listos para entregar.
           </p>
         </div>
         <div className="cabecera-pagina-acciones">
@@ -124,7 +121,7 @@ export function PaginaPedidos() {
             </h3>
             <p>
               {filtro === 'activos'
-                ? 'Cuando un cliente pida desde tu enlace o QR, o cuando anotes un pedido en el mostrador, aparecerá aquí.'
+                ? 'Cuando anotes un pedido de mostrador, llamada o WhatsApp, aparecerá aquí.'
                 : 'Prueba con otro filtro o crea un pedido nuevo desde el mostrador.'}
             </p>
             <Boton variante="secundario" icono={Plus} onClick={() => setNuevoAbierto(true)}>
@@ -186,17 +183,6 @@ function TarjetaPedido({ pedido: p, hoy, onEntregar }: { pedido: Pedido; hoy: st
           <div className="flex gap-8 envolver">
             <span className="pedido-codigo">{p.codigo}</span>
             <Badge tipo={tonoEstado(p.estado)}>{etiquetaEstado(p.estado)}</Badge>
-          </div>
-          <div className="meta-linea" style={{ marginTop: 6 }}>
-            {p.origen === 'publico' ? (
-              <Badge tipo="marca">
-                <QrCode size={12} aria-hidden /> Desde el QR
-              </Badge>
-            ) : (
-              <Badge tipo="neutro">
-                <Store size={12} aria-hidden /> Mostrador
-              </Badge>
-            )}
           </div>
         </div>
         <div className="derecha">

@@ -93,8 +93,7 @@ export function PaginaAdminCuentas() {
           <span className="etiqueta-seccion">Administración YMRO-FLOUR</span>
           <h1>Panaderías</h1>
           <p className="cabecera-pagina-sub">
-            Crea, pausa o elimina las panaderías que usan la aplicación. Cada panadería tiene su propio espacio aislado
-            dentro de la misma base de datos.
+            Crea, pausa o elimina las panaderías de la aplicación.
           </p>
         </div>
         <div className="cabecera-pagina-acciones">

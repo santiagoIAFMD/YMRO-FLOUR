@@ -24,6 +24,7 @@ import {
   ErrorCaja,
   Kpi,
   NavegadorPeriodo,
+  Plegable,
   cx,
 } from '../../componentes/ui';
 import { BarraDato } from '../../componentes/datos';
@@ -37,7 +38,7 @@ const COMPONENTES: Array<{
   {
     clave: 'sobrantes',
     etiqueta: 'Sobrantes vendidos por promoción',
-    detalle: 'Unidades vendidas × (precio promocional por unidad − costo unitario).',
+    detalle: 'Unidades vendidas × (precio promo − costo).',
     icono: Megaphone,
   },
   {
@@ -61,7 +62,7 @@ const COMPONENTES: Array<{
   {
     clave: 'margen_corregido',
     etiqueta: 'Corrección de margen',
-    detalle: 'Diferencia de margen por unidades vendidas después del cambio de precio.',
+    detalle: 'Diferencia por cambios de precio.',
     icono: TrendingUp,
   },
 ];
@@ -93,8 +94,7 @@ export function PaginaUtilidad() {
           <span className="etiqueta-seccion">Números</span>
           <h1>Utilidad atribuible</h1>
           <p className="cabecera-pagina-sub">
-            Es la ganancia que tu panadería genera con los cinco rubros del acuerdo con YMRO-FLOUR. Sobre esa utilidad
-            positiva se calcula el cargo variable mensual del 20 %.
+            Ganancia de tu panadería en el mes según el acuerdo con YMRO-FLOUR.
           </p>
         </div>
         <div className="cabecera-pagina-acciones">
@@ -125,56 +125,41 @@ function Contenido({ d }: { d: UtilidadRespuesta }) {
 
   return (
     <>
-      {/* ===== Total del mes ===== */}
-      <section className="tarjeta tarjeta-oscura">
-        <div className="entre entre-arriba">
+      {/* ===== Resumen del mes ===== */}
+      <section className="columna gap-12">
+        <div className="entre">
           <div>
-            <div className="etiqueta-seccion" style={{ color: '#e0bf98', textTransform: 'capitalize' }}>
-              Utilidad atribuible de {d.periodo_nombre}
-            </div>
-            <div className="flex" style={{ alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginTop: 6 }}>
-              <span
-                className="cifra"
-                style={{
-                  fontFamily: 'var(--fuente-titulo)',
-                  fontWeight: 700,
-                  fontSize: 'clamp(2.3rem, 1.9rem + 2.4vw, 3.3rem)',
-                  lineHeight: 1.05,
-                  color: '#fff7ea',
-                }}
-              >
-                {pesos(total)}
-              </span>
-              <span style={{ color: '#ecd2b2', fontWeight: 600 }}>
-                {positivo ? 'utilidad positiva en el mes' : total < 0 ? 'utilidad negativa en el mes' : 'sin utilidad este mes'}
-              </span>
-            </div>
-            <p style={{ color: '#e6cdb0', marginTop: 6, fontSize: '0.9rem' }}>
+            <div className="etiqueta-seccion">Utilidad atribuible de {d.periodo_nombre}</div>
+            <p className="mas-pequeno texto-2 mt-4">
               {positivo
-                ? `Cargo variable (${porcentaje(d.porcentaje_cargo_variable, 0)} con tope de ${pesos(d.tope_cargo_variable_cop)}): ${pesos(d.cargo_variable)}.`
-                : 'Cuando la utilidad no es positiva no hay cargo variable. Solo pagas infraestructura y, si te corresponde, mantenimiento.'}
+                ? `Cargo variable: ${porcentaje(d.porcentaje_cargo_variable, 0)} de la utilidad, con tope de ${pesos(d.tope_cargo_variable_cop)}.`
+                : 'Sin cargo variable: la utilidad del mes no es positiva.'}
             </p>
           </div>
-          <Link
-            to="/app/cobro"
-            className="btn btn-sm"
-            style={{
-              background: 'rgba(255,240,220,0.14)',
-              color: '#fff3e2',
-              border: '1px solid rgba(255,240,220,0.2)',
-            }}
-          >
+          <Link to="/app/cobro" className="btn btn-secundario btn-sm">
             Ver mi cobro <ArrowRight size={15} aria-hidden />
           </Link>
         </div>
-
-        <div className="grid grid-3 mt-16" style={{ gap: 10 }}>
-          <MiniDatoOscuro etiqueta="Utilidad del mes" valor={pesos(total)} />
-          <MiniDatoOscuro
-            etiqueta={`Cargo variable (${d.porcentaje_cargo_variable} %)`}
-            valor={pesos(d.cargo_variable)}
+        <div className="grid grid-3">
+          <Kpi
+            etiqueta="Utilidad del mes"
+            valor={pesos(total)}
+            tono={total < 0 ? 'rojo' : 'azul'}
+            icono={TrendingUp}
+            pie={positivo ? 'Utilidad positiva' : total < 0 ? 'Utilidad negativa' : 'Sin utilidad este mes'}
           />
-          <MiniDatoOscuro etiqueta="Tope del cargo variable" valor={pesos(d.tope_cargo_variable_cop)} />
+          <Kpi
+            etiqueta="Cargo variable"
+            valor={pesos(d.cargo_variable)}
+            icono={Receipt}
+            pie={`${d.porcentaje_cargo_variable} % de la utilidad`}
+          />
+          <Kpi
+            etiqueta="Tope del cargo variable"
+            valor={pesos(d.tope_cargo_variable_cop)}
+            icono={Calculator}
+            pie="Máximo mensual"
+          />
         </div>
       </section>
 
@@ -187,7 +172,7 @@ function Contenido({ d }: { d: UtilidadRespuesta }) {
                 <Calculator size={19} aria-hidden /> De dónde sale tu utilidad
               </h3>
               <p className="mas-pequeno texto-2" style={{ marginTop: 4 }}>
-                Solo se cuentan estos cinco rubros, con la información que registras en la aplicación.
+                Cinco rubros del acuerdo, con los datos que registras.
               </p>
             </div>
             <Badge tipo={positivo ? 'ok' : 'neutro'}>Total {pesos(total)}</Badge>
@@ -201,7 +186,7 @@ function Contenido({ d }: { d: UtilidadRespuesta }) {
                 <div key={c.clave} className="columna gap-4">
                   <div className="flex entre envolver" style={{ gap: 8, alignItems: 'baseline' }}>
                     <span className="flex gap-8" style={{ alignItems: 'center' }}>
-                      <span className={cx('icono-circulo', valor < 0 ? 'rojo' : valor > 0 ? 'verde' : 'neutro')} style={{ width: 32, height: 32 }}>
+                      <span className={cx('icono-circulo', valor < 0 ? 'rojo' : valor > 0 ? 'azul' : 'neutro')} style={{ width: 32, height: 32 }}>
                         <Icono size={16} aria-hidden />
                       </span>
                       <span>
@@ -209,7 +194,7 @@ function Contenido({ d }: { d: UtilidadRespuesta }) {
                         <span className="mas-pequeno texto-3">{c.detalle}</span>
                       </span>
                     </span>
-                    <strong className={cx('cifra', valor < 0 ? 'texto-rojo' : valor > 0 ? 'texto-verde' : 'texto-3')} style={{ fontSize: '1.05rem' }}>
+                    <strong className={cx('cifra', valor < 0 ? 'texto-rojo' : valor > 0 ? 'texto-azul' : 'texto-3')} style={{ fontSize: '1.05rem' }}>
                       {pesos(valor)}
                     </strong>
                   </div>
@@ -217,7 +202,7 @@ function Contenido({ d }: { d: UtilidadRespuesta }) {
                     <span
                       style={{
                         width: `${Math.max(0, Math.min(100, (Math.abs(valor) / mayor) * 100))}%`,
-                        background: valor < 0 ? 'var(--rojo)' : 'var(--marca)',
+                        background: valor < 0 ? 'var(--rojo)' : 'var(--azul)',
                       }}
                     />
                   </div>
@@ -235,15 +220,14 @@ function Contenido({ d }: { d: UtilidadRespuesta }) {
             }}
           >
             <strong>Utilidad atribuible del mes</strong>
-            <strong className={cx('cifra titulo-display', total < 0 ? 'texto-rojo' : total > 0 ? 'texto-verde' : '')} style={{ fontSize: '1.5rem' }}>
+            <strong className={cx('cifra titulo-display', total < 0 ? 'texto-rojo' : total > 0 ? 'texto-azul' : '')} style={{ fontSize: '1.5rem' }}>
               {pesos(total)}
             </strong>
           </div>
 
           {!huboMovimiento && (
             <Alerta tipo="info" className="mt-12">
-              En {d.periodo_nombre} no hay sobrantes vendidos, pedidos, entregas fijas ni encargos entregados. La utilidad
-              atribuible se calcula con la información registrada en la aplicación.
+              En {d.periodo_nombre} aún no hay movimientos que sumen a la utilidad.
             </Alerta>
           )}
         </div>
@@ -267,13 +251,13 @@ function Contenido({ d }: { d: UtilidadRespuesta }) {
                 <div className="mt-12">
                   <BarraProgreso
                     valor={d.tope_cargo_variable_cop > 0 ? (d.cargo_variable / d.tope_cargo_variable_cop) * 100 : 0}
-                    verde={d.cargo_variable >= d.tope_cargo_variable_cop}
+                    rojo
                   />
                 </div>
                 <p className="mas-pequeno texto-2 mt-8">
                   {d.cargo_variable >= d.tope_cargo_variable_cop
-                    ? `Tu utilidad es lo bastante alta para llegar al tope de ${pesos(d.tope_cargo_variable_cop)}. Ese es el máximo que pagas por cargo variable.`
-                    : `Es el ${porcentaje(d.porcentaje_cargo_variable, 0)} de ${pesos(total)}. El tope mensual es ${pesos(d.tope_cargo_variable_cop)}; aún no lo alcanzas.`}
+                    ? `Llegaste al tope de ${pesos(d.tope_cargo_variable_cop)}.`
+                    : `${porcentaje(d.porcentaje_cargo_variable, 0)} de ${pesos(total)}. Tope mensual: ${pesos(d.tope_cargo_variable_cop)}.`}
                 </p>
               </>
             ) : (
@@ -282,19 +266,11 @@ function Contenido({ d }: { d: UtilidadRespuesta }) {
                 positiva. {total < 0 ? 'Tu utilidad del mes es negativa.' : 'Tu utilidad del mes es $ 0.'}
               </Alerta>
             )}
-            <div className="tarjeta-pie">
-              Este valor se suma a tu cobro mensual junto con tu parte de la infraestructura y el mantenimiento (cuando
-              te corresponde).
-            </div>
+            <div className="tarjeta-pie">Se suma a tu cobro mensual junto con infraestructura y mantenimiento.</div>
           </div>
 
           {/* Detalle de lo contado */}
-          <div className="tarjeta">
-            <div className="tarjeta-cabecera">
-              <h3>
-                <BookOpenCheck size={19} aria-hidden /> Qué se contó este mes
-              </h3>
-            </div>
+          <Plegable titulo="Qué se contó este mes" resumen="Campañas, pedidos, entregas, encargos y cambios de precio" icono={BookOpenCheck}>
             <div className="lista">
               <FilaDetalle etiqueta="Campañas de sobrantes" valor={d.detalle.campanas} />
               <FilaDetalle etiqueta="Pedidos entregados" valor={d.detalle.pedidos_entregados} />
@@ -303,18 +279,16 @@ function Contenido({ d }: { d: UtilidadRespuesta }) {
               <FilaDetalle etiqueta="Cambios de precio por corrección de margen" valor={d.detalle.cambios_precio_margen} />
               <FilaDetalle etiqueta="Unidades vendidas después del cambio" valor={d.detalle.unidades_margen_corregido} />
             </div>
-          </div>
+          </Plegable>
         </div>
       </section>
 
-      {/* ===== Reglas ===== */}
-      <section className="tarjeta">
-        <div className="tarjeta-cabecera">
-          <h3>
-            <BookOpenCheck size={19} aria-hidden /> Cómo se calcula la utilidad atribuible
-          </h3>
-          <span className="mas-pequeno texto-3">Acuerdo comercial YMRO-FLOUR</span>
-        </div>
+      {/* ===== Reglas del acuerdo, plegadas ===== */}
+      <Plegable
+        titulo="Cómo se calcula la utilidad atribuible"
+        resumen="Reglas del acuerdo comercial YMRO-FLOUR"
+        icono={BookOpenCheck}
+      >
         <div className="grid grid-2" style={{ gap: 12 }}>
           {(
             [
@@ -342,14 +316,14 @@ function Contenido({ d }: { d: UtilidadRespuesta }) {
             </div>
           ))}
         </div>
-        <div className="tarjeta-pie">
-          La utilidad atribuible <strong>no</strong> es la utilidad contable completa de tu panadería: no descuenta
-          arriendo, sueldos ni otros gastos. Es la base acordada para calcular el cargo variable.{' '}
+        <p className="mas-pequeno texto-2">
+          La utilidad atribuible <strong>no</strong> es la utilidad contable completa: no descuenta arriendo, sueldos ni
+          otros gastos. Es la base acordada para el cargo variable.{' '}
           <Link to="/app/margen" className="enlace-boton">
             Ver reporte de margen
           </Link>
-        </div>
-      </section>
+        </p>
+      </Plegable>
     </>
   );
 }
@@ -361,37 +335,6 @@ function FilaDetalle({ etiqueta, valor }: { etiqueta: string; valor: number }) {
         {etiqueta}
       </span>
       <strong className="cifra">{valor}</strong>
-    </div>
-  );
-}
-
-function MiniDatoOscuro({ etiqueta, valor }: { etiqueta: string; valor: string }) {
-  return (
-    <div
-      style={{
-        background: 'rgba(255, 240, 220, 0.09)',
-        border: '1px solid rgba(255, 240, 220, 0.13)',
-        borderRadius: 13,
-        padding: '11px 13px',
-      }}
-    >
-      <div
-        style={{
-          fontSize: '0.72rem',
-          fontWeight: 700,
-          letterSpacing: '0.04em',
-          textTransform: 'uppercase',
-          color: '#dcbf9c',
-        }}
-      >
-        {etiqueta}
-      </div>
-      <div
-        className="titulo-display cifra"
-        style={{ fontSize: '1.3rem', fontWeight: 700, color: '#fff7ea', marginTop: 3 }}
-      >
-        {valor}
-      </div>
     </div>
   );
 }

@@ -144,8 +144,7 @@ export function PaginaAuditoria() {
           <span className="etiqueta-seccion">Panadería</span>
           <h1>Turnos y auditoría</h1>
           <p className="cabecera-pagina-sub">
-            Aquí queda registrado quién hizo qué y cuándo en tu panadería: ventas, gastos, pedidos, cambios de precio,
-            ajustes, equipo y más. Sirve para revisar turnos y resolver dudas entre socios o colaboradores.
+            Quién hizo qué y cuándo en tu panadería.
           </p>
         </div>
       </header>

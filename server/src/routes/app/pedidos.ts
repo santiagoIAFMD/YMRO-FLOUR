@@ -77,7 +77,7 @@ export function rutasPedidos(db: BaseDatos): Router {
       const id = typeof item?.producto_id === 'string' ? item.producto_id : '';
       const cantidad = Number(item?.cantidad);
       if (!id) throw badRequest('Hay un producto que no es válido.');
-      if (!Number.isFinite(cantidad) || cantidad <= 0 || cantidad > 9999) {
+      if (!Number.isInteger(cantidad) || cantidad <= 0 || cantidad > 9999) {
         throw badRequest('Revisa las cantidades del pedido.');
       }
       agrupados.set(id, (agrupados.get(id) ?? 0) + cantidad);

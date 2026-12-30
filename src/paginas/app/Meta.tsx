@@ -22,6 +22,7 @@ import {
   Cargando,
   DineroInput,
   ErrorCaja,
+  Kpi,
   NavegadorSemana,
   Segmentado,
   Truco,
@@ -55,10 +56,7 @@ export function PaginaMeta() {
         <div className="cabecera-pagina-titulo">
           <span className="etiqueta-seccion">Números</span>
           <h1>Meta semanal</h1>
-          <p className="cabecera-pagina-sub">
-            Define cuánto quieres vender o cuánta utilidad de caja quieres que te quede esta semana. Verás tu avance
-            todos los días en Inicio y aquí.
-          </p>
+          <p className="cabecera-pagina-sub">Define tu meta de la semana y sigue tu avance.</p>
         </div>
         <div className="cabecera-pagina-acciones">
           <NavegadorSemana semana={semana} onCambiar={setSemana} />
@@ -139,81 +137,52 @@ function ContenidoSemana({
   return (
     <>
       {/* ===== Avance de la semana ===== */}
-      <section className="tarjeta tarjeta-oscura">
-        <div className="entre entre-arriba" style={{ gap: 16 }}>
-          <div className="crecer" style={{ minWidth: 220 }}>
-            <div className="etiqueta-seccion" style={{ color: '#e0bf98' }}>
+      <section className="columna gap-12">
+        <div className="entre">
+          <div>
+            <div className="etiqueta-seccion">
               Semana del {d.semana_inicio} al {d.semana_fin}
             </div>
-            {d.meta ? (
-              <>
-                <div className="flex" style={{ alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
-                  <span
-                    className="cifra"
-                    style={{
-                      fontFamily: 'var(--fuente-titulo)',
-                      fontWeight: 700,
-                      fontSize: 'clamp(2rem, 1.7rem + 2vw, 2.9rem)',
-                      lineHeight: 1.05,
-                      color: '#fff7ea',
-                    }}
-                  >
-                    {pesos(actualTipo)}
-                  </span>
-                  <span style={{ color: '#ecd2b2', fontWeight: 600 }}>
-                    de {pesos(d.meta.monto)} en {etiquetaTipo(tipoActual)}
-                  </span>
-                </div>
-                <p style={{ color: '#e6cdb0', marginTop: 6, fontSize: '0.9rem' }}>
-                  {d.cumplida
-                    ? '¡Meta cumplida! Ya llegaste o superaste lo que te propusiste para esta semana.'
-                    : `Te faltan ${pesos(faltante)} para cumplir tu meta.${excedido ? ' Ojo: esta semana tus gastos superan tus ventas, así que la utilidad disponible está en rojo.' : ''}`}
-                </p>
-              </>
-            ) : (
-              <>
-                <div
-                  style={{
-                    fontFamily: 'var(--fuente-titulo)',
-                    fontWeight: 700,
-                    fontSize: 'clamp(1.7rem, 1.5rem + 1.4vw, 2.3rem)',
-                    lineHeight: 1.1,
-                    color: '#fff7ea',
-                    marginTop: 6,
-                  }}
-                >
-                  Esta semana no tiene meta
-                </div>
-                <p style={{ color: '#e6cdb0', marginTop: 6, fontSize: '0.9rem' }}>
-                  {esActual
-                    ? 'Define una meta a la derecha para medir tu avance. Puedes cambiarla cuando quieras.'
-                    : 'Cuando definas la meta de esta semana, aquí verás cómo te fue.'}
-                </p>
-              </>
-            )}
+            <p className="mas-pequeno texto-2 mt-4">
+              {d.meta
+                ? d.cumplida
+                  ? '¡Meta cumplida!'
+                  : `Te faltan ${pesos(faltante)} para cumplir tu meta.`
+                : esActual
+                  ? 'Aún no defines la meta de esta semana.'
+                  : 'Esta semana no tuvo meta.'}
+            </p>
           </div>
           {d.meta && (
-            <div style={{ textAlign: 'right', flex: 'none' }}>
-              <Badge tipo={d.cumplida ? 'ok' : 'marca'}>{d.cumplida ? '¡Cumplida!' : `${porcentaje(d.progreso_porcentaje)}`}</Badge>
-            </div>
+            <Badge tipo={d.cumplida ? 'ok' : 'marca'}>
+              {d.cumplida ? '¡Cumplida!' : `${porcentaje(d.progreso_porcentaje)}`}
+            </Badge>
           )}
         </div>
 
         {d.meta && (
-          <div className="mt-16">
-            <BarraProgreso valor={d.progreso_porcentaje} verde={d.cumplida} claro />
-          </div>
+          <BarraProgreso
+            valor={d.progreso_porcentaje}
+            verde={d.cumplida}
+            azul={tipoActual === 'utilidad' && !d.cumplida}
+          />
         )}
 
-        <div className="grid grid-3 mt-16" style={{ gap: 10 }}>
-          <MiniDatoOscuro etiqueta="Vendido" valor={pesos(d.actuales.ventas_total)} />
-          <MiniDatoOscuro etiqueta="Gastado" valor={pesos(d.actuales.gastos_total)} />
-          <MiniDatoOscuro
-            etiqueta="Disponible (ventas − gastos)"
-            valor={pesos(d.actuales.disponible)}
-            rojo={d.actuales.disponible < 0}
+        <div className="grid grid-3">
+          <Kpi etiqueta="Ingresos" valor={pesos(d.actuales.ventas_total)} tono="verde" pie="Ventas de la semana" />
+          <Kpi etiqueta="Gastos" valor={pesos(d.actuales.gastos_total)} tono="rojo" pie="Gastos de la semana" />
+          <Kpi
+            etiqueta={d.actuales.disponible < 0 ? 'Faltante' : 'Disponible'}
+            valor={pesos(d.actuales.disponible < 0 ? Math.abs(d.actuales.disponible) : d.actuales.disponible)}
+            tono={d.actuales.disponible < 0 ? 'rojo' : 'azul'}
+            pie={d.actuales.disponible < 0 ? 'Los gastos superan los ingresos' : 'Ingresos menos gastos'}
           />
         </div>
+        {excedido && (
+          <Alerta tipo="aviso">
+            Tus gastos superan tus ventas esta semana y la utilidad disponible está en rojo.
+          </Alerta>
+        )}
       </section>
 
       <section className="grid grid-13">
@@ -399,36 +368,5 @@ function ContenidoSemana({
         ritmo. La meta se guarda solo para la semana en curso; las semanas anteriores quedan como historial.
       </Truco>
     </>
-  );
-}
-
-function MiniDatoOscuro({ etiqueta, valor, rojo }: { etiqueta: string; valor: string; rojo?: boolean }) {
-  return (
-    <div
-      style={{
-        background: 'rgba(255, 240, 220, 0.09)',
-        border: '1px solid rgba(255, 240, 220, 0.13)',
-        borderRadius: 13,
-        padding: '11px 13px',
-      }}
-    >
-      <div
-        style={{
-          fontSize: '0.72rem',
-          fontWeight: 700,
-          letterSpacing: '0.04em',
-          textTransform: 'uppercase',
-          color: '#dcbf9c',
-        }}
-      >
-        {etiqueta}
-      </div>
-      <div
-        className="titulo-display cifra"
-        style={{ fontSize: '1.3rem', fontWeight: 700, color: rojo ? '#ffb4a2' : '#fff7ea', marginTop: 3 }}
-      >
-        {valor}
-      </div>
-    </div>
   );
 }

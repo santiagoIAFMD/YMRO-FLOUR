@@ -123,8 +123,7 @@ function ContenidoCampana({ data }: { data: DetalleCampana }) {
           <span className="etiqueta-seccion">Campaña de sobrantes</span>
           <h1>{campana.producto_nombre}</h1>
           <p className="cabecera-pagina-sub">
-            {campana.creado_en ? `Creada el ${fechaHoraBogota(campana.creado_en)}. ` : ''}
-            Envía los mensajes uno a uno por WhatsApp y marca “Ya envié” a medida que lo hagas.
+            {campana.creado_en ? `Creada el ${fechaHoraBogota(campana.creado_en)}. ` : ''}Envía cada mensaje por WhatsApp y marca “Ya envié”.
           </p>
         </div>
         <div className="cabecera-pagina-acciones">

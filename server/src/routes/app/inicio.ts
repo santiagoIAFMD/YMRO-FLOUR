@@ -18,16 +18,10 @@ export function rutasInicio(db: BaseDatos): Router {
     const hoy = hoyBogota();
     const periodo = periodoDe(hoy);
 
-    const [config, caja, meta, clientesFila, campanasHoyFila] = await Promise.all([
+    const [config, caja, meta, campanasHoyFila] = await Promise.all([
       obtenerConfig(db, ctx.cuentaId),
       resumenCajaSemana(db, ctx.cuentaId, hoy),
       obtenerMetaSemana(db, ctx.cuentaId, hoy),
-      db.query(
-        `SELECT COUNT(*)::int AS total,
-                COUNT(*) FILTER (WHERE acepta_promociones AND fecha_baja IS NULL)::int AS aceptan
-         FROM clientes WHERE cuenta_id = $1`,
-        [ctx.cuentaId],
-      ),
       db.query(
         `SELECT COUNT(*)::int AS n FROM campanas
          WHERE cuenta_id = $1 AND (creado_en AT TIME ZONE 'America/Bogota')::date = $2`,
@@ -48,6 +42,7 @@ export function rutasInicio(db: BaseDatos): Router {
       [ctx.cuentaId],
     );
 
+    // Orden cronológico: los atrasados quedan primero y luego los próximos desde el más cercano al más lejano.
     const encargosFilas = await db.query(
       `SELECT id, cliente_nombre, descripcion, fecha_entrega, hora_entrega, valor, abono, estado
        FROM encargos
@@ -148,10 +143,6 @@ export function rutasInicio(db: BaseDatos): Router {
         })),
       },
       b2b_hoy: b2bHoy,
-      clientes: {
-        total: aNumero(clientesFila[0]?.total),
-        aceptan: aNumero(clientesFila[0]?.aceptan),
-      },
       solo_dueno: soloDueno,
     });
   });

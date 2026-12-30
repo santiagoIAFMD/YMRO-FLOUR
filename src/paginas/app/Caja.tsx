@@ -11,8 +11,6 @@ import {
   Plus,
   Receipt,
   ShoppingBag,
-  TrendingDown,
-  Users,
   Wallet,
 } from 'lucide-react';
 import { api, descargarArchivo, mensajeError, qs } from '../../lib/api';
@@ -37,6 +35,7 @@ import {
   Hoja,
   Kpi,
   NavegadorSemana,
+  Plegable,
   SelectorMedio,
   Segmentado,
   aNumeroTexto,
@@ -56,6 +55,7 @@ export function PaginaCaja() {
   const [semana, setSemana] = useState(() => lunesDe(hoyBogota()));
   const [hoja, setHoja] = useState<'venta' | 'gasto' | 'fiado' | 'corte' | null>(null);
   const [fiadoAbono, setFiadoAbono] = useState<Fiado | null>(null);
+  const [verTodosMovimientos, setVerTodosMovimientos] = useState(false);
   const rango = rangoSemana(semana);
 
   const resumen = useQuery({
@@ -65,6 +65,11 @@ export function PaginaCaja() {
 
   const datos = resumen.data;
   const pendientes = useMemo(() => (datos?.fiados ?? []).filter((f) => f.estado === 'pendiente'), [datos]);
+  const movimientosVisibles = datos
+    ? verTodosMovimientos
+      ? datos.movimientos
+      : datos.movimientos.slice(0, 6)
+    : [];
 
   return (
     <div className="pagina">
@@ -72,9 +77,7 @@ export function PaginaCaja() {
         <div className="cabecera-pagina-titulo">
           <span className="etiqueta-seccion">Día a día</span>
           <h1>Caja</h1>
-          <p className="cabecera-pagina-sub">
-            Anota lo que vendes y lo que gastas. Aquí ves cuánto te queda disponible en la semana y quién te debe fiado.
-          </p>
+          <p className="cabecera-pagina-sub">Anota tus ventas y gastos de la semana.</p>
         </div>
         <div className="cabecera-pagina-acciones">
           <Boton variante="secundario" icono={FileSpreadsheet} onClick={() => setHoja('corte')}>
@@ -106,114 +109,104 @@ export function PaginaCaja() {
         <ErrorCaja error={resumen.error} onReintentar={() => resumen.refetch()} />
       ) : (
         <>
-          {/* ===== Resumen de la semana ===== */}
-          <section className="tarjeta tarjeta-oscura" aria-label="Resumen de la semana">
-            <div className="entre entre-arriba">
-              <div>
-                <div className="etiqueta-seccion" style={{ color: '#e0bf98' }}>
-                  Queda disponible esta semana
-                </div>
-                <div
-                  className="flex"
-                  style={{ alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginTop: 6 }}
-                >
-                  <span
-                    className="cifra"
-                    style={{
-                      fontFamily: 'var(--fuente-titulo)',
-                      fontWeight: 700,
-                      fontSize: 'clamp(2.2rem, 1.8rem + 2.4vw, 3.2rem)',
-                      lineHeight: 1.05,
-                      color: '#fff7ea',
-                    }}
-                  >
-                    {pesos(datos.disponible)}
-                  </span>
-                  <span style={{ color: '#ecd2b2', fontWeight: 600 }}>
-                    {datos.en_rojo ? 'faltante para cubrir gastos' : 'ventas menos gastos'}
-                  </span>
-                </div>
-                <p style={{ color: '#e6cdb0', marginTop: 6, fontSize: '0.9rem' }}>
-                  {datos.en_rojo
-                    ? `Los gastos de la semana superan lo vendido por ${pesos(datos.faltante)}.`
-                    : 'Es lo que te queda de lo vendido después de restar los gastos de la semana.'}
-                </p>
-              </div>
-            </div>
-            <div className="grid grid-4 mt-16" style={{ gap: 10 }}>
-              <MiniDato etiqueta="Vendido" valor={pesos(datos.ventas_total)} icono={ArrowUpRight} />
-              <MiniDato etiqueta="Gastado" valor={pesos(datos.gastos_total)} icono={ArrowDownLeft} />
-              <MiniDato etiqueta="Fiados por cobrar" valor={pesos(datos.fiados_por_cobrar)} icono={HandCoins} />
-              <MiniDato etiqueta="Fiados nuevos" valor={pesos(datos.fiados_nuevos_semana)} icono={Users} />
-            </div>
+          {/* ===== Resumen de la semana: ingresos, gastos, disponible y fiados ===== */}
+          <section className="grid grid-4" aria-label="Resumen de la semana">
+            <Kpi
+              etiqueta="Ingresos"
+              valor={pesos(datos.ventas_total)}
+              tono="verde"
+              icono={ArrowUpRight}
+              pie="Ventas de la semana"
+            />
+            <Kpi
+              etiqueta="Gastos"
+              valor={pesos(datos.gastos_total)}
+              tono="rojo"
+              icono={ArrowDownLeft}
+              pie="Gastos de la semana"
+            />
+            <Kpi
+              etiqueta={datos.en_rojo ? 'Faltante' : 'Disponible'}
+              valor={pesos(datos.en_rojo ? datos.faltante : datos.disponible)}
+              tono={datos.en_rojo ? 'rojo' : 'azul'}
+              icono={Wallet}
+              pie={datos.en_rojo ? 'Los gastos superan los ingresos' : 'Ingresos menos gastos'}
+            />
+            <Kpi
+              etiqueta="Fiados por cobrar"
+              valor={pesos(datos.fiados_por_cobrar)}
+              icono={HandCoins}
+              pie={`${pendientes.length} pendiente(s) · nuevos: ${pesos(datos.fiados_nuevos_semana)}`}
+            />
           </section>
 
           {datos.en_rojo && (
             <Alerta tipo="aviso">
-              <strong>Esta semana los gastos superan las ventas.</strong> Te faltan {pesos(datos.faltante)} para cubrir
-              todo. Revisa los gastos o anima las ventas de lo que te queda.
+              Los gastos superan los ingresos por <strong className="cifra">{pesos(datos.faltante)}</strong>.
             </Alerta>
           )}
 
-          {/* ===== Gráfica y distribución ===== */}
-          <section className="grid grid-13">
-            <div className="tarjeta">
-              <div className="tarjeta-cabecera">
-                <h3>
-                  <CalendarRange size={19} aria-hidden /> Ventas y gastos por día
-                </h3>
+          {/* ===== Análisis secundario, plegado ===== */}
+          <Plegable
+            titulo="Análisis de la semana"
+            resumen="Ventas y gastos por día, medios de pago y categorías"
+            icono={CalendarRange}
+          >
+            <div className="grid grid-13">
+              <div>
+                <div className="etiqueta-seccion" style={{ marginBottom: 10 }}>
+                  Ventas y gastos por día
+                </div>
+                <GraficaSemana dias={datos.ventas_por_dia} />
               </div>
-              <GraficaSemana dias={datos.ventas_por_dia} />
-              <div className="tarjeta-pie">
-                {datos.ventas_total === 0 && datos.gastos_total === 0
-                  ? 'Todavía no hay movimientos en esta semana.'
-                  : `Vendido ${pesos(datos.ventas_total)} · Gastado ${pesos(datos.gastos_total)}.`}
+              <div className="columna gap-16">
+                <div>
+                  <div className="etiqueta-seccion" style={{ marginBottom: 10 }}>
+                    Ventas por medio de pago
+                  </div>
+                  {datos.ventas_total > 0 ? (
+                    <div className="columna gap-12">
+                      {datos.ventas_por_medio.map((m) => (
+                        <BarraDato
+                          key={m.medio}
+                          etiqueta={etiquetaMedio(m.medio)}
+                          valor={m.total}
+                          total={datos.ventas_total}
+                          tono="verde"
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="texto-2" style={{ fontSize: '0.9rem' }}>
+                      Aún no hay ventas esta semana.
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <div className="etiqueta-seccion" style={{ marginBottom: 10 }}>
+                    Gastos por categoría
+                  </div>
+                  {datos.gastos_total > 0 ? (
+                    <div className="columna gap-12">
+                      {datos.gastos_por_categoria.map((g) => (
+                        <BarraDato
+                          key={g.categoria}
+                          etiqueta={etiquetaCategoriaGasto(g.categoria)}
+                          valor={g.total}
+                          total={datos.gastos_total}
+                          tono="rojo"
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="texto-2" style={{ fontSize: '0.9rem' }}>
+                      No has registrado gastos esta semana.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
-            <div className="columna gap-16">
-              <div className="tarjeta">
-                <div className="tarjeta-cabecera">
-                  <h3>
-                    <Wallet size={19} aria-hidden /> Ventas por medio de pago
-                  </h3>
-                </div>
-                {datos.ventas_total > 0 ? (
-                  <div className="columna gap-12">
-                    {datos.ventas_por_medio.map((m) => (
-                      <BarraDato key={m.medio} etiqueta={etiquetaMedio(m.medio)} valor={m.total} total={datos.ventas_total} />
-                    ))}
-                  </div>
-                ) : (
-                  <p className="texto-2" style={{ fontSize: '0.92rem' }}>
-                    Aún no hay ventas registradas esta semana.
-                  </p>
-                )}
-              </div>
-              <div className="tarjeta">
-                <div className="tarjeta-cabecera">
-                  <h3>
-                    <TrendingDown size={19} aria-hidden /> Gastos por categoría
-                  </h3>
-                </div>
-                {datos.gastos_total > 0 ? (
-                  <div className="columna gap-12">
-                    {datos.gastos_por_categoria.map((g) => (
-                      <BarraDato
-                        key={g.categoria}
-                        etiqueta={etiquetaCategoriaGasto(g.categoria)}
-                        valor={g.total}
-                        total={datos.gastos_total}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <p className="texto-2" style={{ fontSize: '0.92rem' }}>
-                    No has registrado gastos esta semana.
-                  </p>
-                )}
-              </div>
-            </div>
-          </section>
+          </Plegable>
 
           {/* ===== Movimientos ===== */}
           <section className="tarjeta">
@@ -229,7 +222,7 @@ export function PaginaCaja() {
                   <Receipt size={26} aria-hidden />
                 </div>
                 <h3>Aún no hay movimientos</h3>
-                <p>Cuando registres una venta o un gasto, aparecerá aquí con su fecha, medio de pago y quién lo anotó.</p>
+                <p>Registra tu primera venta o gasto de la semana.</p>
                 <div className="flex envolver" style={{ justifyContent: 'center' }}>
                   <Boton variante="primario" icono={Plus} onClick={() => setHoja('venta')}>
                     Registrar venta
@@ -240,29 +233,44 @@ export function PaginaCaja() {
                 </div>
               </div>
             ) : (
-              <div>
-                {datos.movimientos.map((m) => (
-                  <div key={`${m.tipo}-${m.id}`} className="movimiento">
-                    <span className={cx('icono-circulo', m.tipo === 'venta' ? 'verde' : 'rojo')}>
-                      {m.tipo === 'venta' ? <ArrowUpRight size={18} aria-hidden /> : <ArrowDownLeft size={18} aria-hidden />}
-                    </span>
-                    <div className="crecer">
-                      <div className="lista-titulo">{m.descripcion}</div>
-                      <div className="lista-sub">
-                        {fechaCortaConHoy(m.fecha)} ·{' '}
-                        {m.tipo === 'venta' ? etiquetaMedio(m.medio_pago) : etiquetaCategoriaGasto(m.categoria)}
-                        {m.tipo === 'venta' && m.origen ? ` · ${etiquetaOrigen(m.origen)}` : ''}
-                        {m.registrado_por_nombre ? ` · ${m.registrado_por_nombre}` : ''}
+              <>
+                <div>
+                  {movimientosVisibles.map((m) => (
+                    <div key={`${m.tipo}-${m.id}`} className="movimiento">
+                      <span className={cx('icono-circulo', m.tipo === 'venta' ? 'verde' : 'rojo')}>
+                        {m.tipo === 'venta' ? (
+                          <ArrowUpRight size={18} aria-hidden />
+                        ) : (
+                          <ArrowDownLeft size={18} aria-hidden />
+                        )}
+                      </span>
+                      <div className="crecer">
+                        <div className="lista-titulo">{m.descripcion}</div>
+                        <div className="lista-sub">
+                          {fechaCortaConHoy(m.fecha)} ·{' '}
+                          {m.tipo === 'venta' ? etiquetaMedio(m.medio_pago) : etiquetaCategoriaGasto(m.categoria)}
+                          {m.tipo === 'venta' && m.origen ? ` · ${etiquetaOrigen(m.origen)}` : ''}
+                          {m.registrado_por_nombre ? ` · ${m.registrado_por_nombre}` : ''}
+                        </div>
+                      </div>
+                      <div className="derecha">
+                        <div className={cx('movimiento-monto', m.tipo === 'venta' ? 'texto-verde' : 'texto-rojo')}>
+                          {m.tipo === 'venta' ? '+' : '−'} {pesos(m.monto)}
+                        </div>
                       </div>
                     </div>
-                    <div className="derecha">
-                      <div className={cx('movimiento-monto', m.tipo === 'venta' ? 'texto-verde' : 'texto-rojo')}>
-                        {m.tipo === 'venta' ? '+' : '−'} {pesos(m.monto)}
-                      </div>
-                    </div>
+                  ))}
+                </div>
+                {datos.movimientos.length > 6 && (
+                  <div className="flex" style={{ justifyContent: 'center', marginTop: 12 }}>
+                    <Boton variante="fantasma" tamano="sm" onClick={() => setVerTodosMovimientos((v) => !v)}>
+                      {verTodosMovimientos
+                        ? 'Ver menos'
+                        : `Ver todos (${datos.movimientos.length})`}
+                    </Boton>
                   </div>
-                ))}
-              </div>
+                )}
+              </>
             )}
           </section>
 
@@ -274,7 +282,7 @@ export function PaginaCaja() {
                   <HandCoins size={19} aria-hidden /> Fiados por cobrar
                 </h3>
                 <p className="mas-pequeno texto-2" style={{ marginTop: 4 }}>
-                  Lo que tus clientes te deben. Cuando te abonen, regístralo aquí y entra a la caja como venta.
+                  Lo que te deben tus clientes. Al abonar, entra como venta.
                 </p>
               </div>
               <Boton variante="secundario" tamano="sm" icono={Plus} onClick={() => setHoja('fiado')}>
@@ -283,17 +291,15 @@ export function PaginaCaja() {
             </div>
 
             {pendientes.length === 0 ? (
-              <Alerta tipo="exito">
-                <strong>No tienes fiados pendientes.</strong> Todo lo fiado está al día.
-              </Alerta>
+              <Alerta tipo="exito">No tienes fiados pendientes.</Alerta>
             ) : (
               <>
                 <div className="flex gap-16 envolver mas-pequeno texto-2" style={{ marginBottom: 8 }}>
                   <span>
-                    <strong>{pendientes.length}</strong> fiado(s) pendiente(s)
+                    <strong>{pendientes.length}</strong> pendiente(s)
                   </span>
                   <span>
-                    Total por cobrar: <strong>{pesos(datos.fiados_por_cobrar)}</strong>
+                    Total por cobrar: <strong className="cifra">{pesos(datos.fiados_por_cobrar)}</strong>
                   </span>
                 </div>
                 <div className="lista">
@@ -335,43 +341,6 @@ export function PaginaCaja() {
       {hoja === 'fiado' && <HojaFiado onCerrar={() => setHoja(null)} />}
       {fiadoAbono && <HojaAbono fiado={fiadoAbono} onCerrar={() => setFiadoAbono(null)} />}
       {hoja === 'corte' && <HojaCorte desdeInicial={rango.desde} hastaInicial={rango.hasta} onCerrar={() => setHoja(null)} />}
-    </div>
-  );
-}
-
-function MiniDato({
-  etiqueta,
-  valor,
-  icono: Icono,
-}: {
-  etiqueta: string;
-  valor: string;
-  icono: typeof Wallet;
-}) {
-  return (
-    <div
-      style={{
-        background: 'rgba(255, 240, 220, 0.09)',
-        border: '1px solid rgba(255, 240, 220, 0.13)',
-        borderRadius: 13,
-        padding: '11px 13px',
-      }}
-    >
-      <div
-        className="flex gap-6"
-        style={{
-          fontSize: '0.72rem',
-          fontWeight: 700,
-          letterSpacing: '0.04em',
-          textTransform: 'uppercase',
-          color: '#dcbf9c',
-        }}
-      >
-        <Icono size={14} aria-hidden /> {etiqueta}
-      </div>
-      <div className="cifra" style={{ fontFamily: 'var(--fuente-titulo)', fontSize: '1.32rem', fontWeight: 700, color: '#fff7ea', marginTop: 3 }}>
-        {valor}
-      </div>
     </div>
   );
 }
@@ -456,7 +425,7 @@ function HojaVenta({ onCerrar }: { onCerrar: () => void }) {
       abierto
       onCerrar={onCerrar}
       titulo="Registrar venta"
-      subtitulo="Anota lo que vendiste en el mostrador."
+      subtitulo="Anota lo que vendiste."
       ancho="ancha"
       pie={
         <>
@@ -497,7 +466,7 @@ function HojaVenta({ onCerrar }: { onCerrar: () => void }) {
             <Campo etiqueta="Monto de la venta" requerido htmlFor="venta-monto">
               <DineroInput id="venta-monto" valor={monto} onCambiar={setMonto} placeholder="0" autoFocus />
             </Campo>
-            <Campo etiqueta="¿Qué vendiste?" htmlFor="venta-desc" ayuda="Opcional. Sirve para recordar la venta en la caja.">
+            <Campo etiqueta="¿Qué vendiste?" htmlFor="venta-desc" ayuda="Opcional.">
               <input
                 id="venta-desc"
                 className="control"
@@ -584,7 +553,7 @@ function HojaGasto({ onCerrar }: { onCerrar: () => void }) {
       abierto
       onCerrar={onCerrar}
       titulo="Registrar gasto"
-      subtitulo="Insumos, gas, arriendo, sueldos u otros."
+      subtitulo="Insumos, servicios, arriendo u otros."
       pie={
         <>
           <Boton variante="fantasma" onClick={onCerrar}>
@@ -682,7 +651,7 @@ function HojaFiado({ onCerrar }: { onCerrar: () => void }) {
       abierto
       onCerrar={onCerrar}
       titulo="Registrar fiado"
-      subtitulo="Cuando un cliente se lleva algo para pagar después."
+      subtitulo="Para clientes que pagan después."
       pie={
         <>
           <Boton variante="fantasma" onClick={onCerrar}>
@@ -736,9 +705,7 @@ function HojaFiado({ onCerrar }: { onCerrar: () => void }) {
             onChange={(e) => setNota(e.target.value)}
           />
         </Campo>
-        <p className="mas-pequeno texto-3">
-          El fiado no entra a la caja como venta hasta que el cliente pague. Cuando abones, se registrará la venta.
-        </p>
+        <p className="mas-pequeno texto-3">Entra como venta cuando el cliente pague.</p>
       </form>
     </Hoja>
   );
@@ -807,7 +774,7 @@ function HojaAbono({ fiado, onCerrar }: { fiado: Fiado; onCerrar: () => void }) 
     >
       <form id="form-abono" className="columna gap-16" onSubmit={guardar} noValidate>
         {error && <Alerta tipo="error">{error}</Alerta>}
-        <Campo etiqueta="¿Cuánto abonó?" requerido htmlFor="abono-monto" ayuda={`Puede ser un abono parcial o todo el saldo (${pesos(fiado.saldo)}).`}>
+        <Campo etiqueta="¿Cuánto abonó?" requerido htmlFor="abono-monto" ayuda={`Saldo pendiente: ${pesos(fiado.saldo)}.`}>
           <DineroInput id="abono-monto" valor={monto} onCambiar={setMonto} placeholder="0" autoFocus />
         </Campo>
         <div className="campo">
@@ -862,7 +829,7 @@ function HojaCorte({
       abierto
       onCerrar={onCerrar}
       titulo="Corte de caja"
-      subtitulo="Elige el rango de fechas y descarga el reporte para tu cuaderno o tu contador."
+      subtitulo="Elige el rango de fechas y descarga el reporte."
       ancho="ancha"
       pie={
         <>
@@ -894,12 +861,12 @@ function HojaCorte({
         ) : (
           <>
             <div className="grid grid-kpi">
-              <Kpi etiqueta="Vendido" valor={pesos(d.totales.ventas_total)} />
-              <Kpi etiqueta="Gastado" valor={pesos(d.totales.gastos_total)} />
+              <Kpi etiqueta="Ingresos" valor={pesos(d.totales.ventas_total)} tono="verde" />
+              <Kpi etiqueta="Gastos" valor={pesos(d.totales.gastos_total)} tono="rojo" />
               <Kpi
-                etiqueta="Disponible"
-                valor={pesos(d.totales.disponible)}
-                tono={d.totales.disponible < 0 ? 'rojo' : 'verde'}
+                etiqueta={d.totales.disponible < 0 ? 'Faltante' : 'Disponible'}
+                valor={pesos(d.totales.disponible < 0 ? Math.abs(d.totales.disponible) : d.totales.disponible)}
+                tono={d.totales.disponible < 0 ? 'rojo' : 'azul'}
               />
               <Kpi etiqueta="Fiados por cobrar" valor={pesos(d.totales.fiados_por_cobrar)} />
             </div>
@@ -1020,9 +987,7 @@ function HojaCorte({
             )}
           </>
         ))}
-      <p className="mas-pequeno texto-3">
-        El archivo CSV se abre en Excel o Google Sheets. Incluye el resumen, los movimientos y los fiados pendientes.
-      </p>
+      <p className="mas-pequeno texto-3">El CSV se abre en Excel o Google Sheets.</p>
     </Hoja>
   );
 }

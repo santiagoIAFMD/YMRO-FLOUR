@@ -1,0 +1,974 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>YMRO-FLOUR · Guía de módulos</title>
+<style>
+  @font-face {
+    font-family: 'Manrope';
+    src: url(data:font/woff2;base64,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) format('woff2');
+    font-weight: 200 800;
+    font-style: normal;
+  }
+  @page { size: A4; margin: 14mm 13mm 15mm 13mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: 'Manrope', 'Segoe UI', sans-serif;
+    color: #211c18;
+    font-size: 8.9pt;
+    line-height: 1.42;
+    background: #ffffff;
+  }
+  :root {
+    --marca: #b04a1f; --marca-claro: #fbeee6;
+    --verde: #1b7a48; --verde-claro: #e7f3ec;
+    --rojo: #c0392b; --rojo-claro: #fbe9e6;
+    --azul: #1d5f9c; --azul-claro: #e8f0f8;
+    --tinta: #211c18; --tinta2: #57504a; --tinta3: #837b73;
+    --borde: #e6e2da; --fondo: #faf9f6; --fondo2: #f1efe9;
+  }
+  h1, h2, h3, p, ul, ol { margin: 0; }
+  strong { font-weight: 700; }
+  code, .ruta {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 7.6pt;
+    background: #f1efe9;
+    color: #57504a;
+    border-radius: 4px;
+    padding: 1px 5px;
+    white-space: nowrap;
+  }
+  .et { font-size: 7.1pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: var(--marca); margin-bottom: 2px; }
+  .et-verde { color: var(--verde); }
+  .et-azul { color: var(--azul); }
+
+  /* ===== Portada ===== */
+  .portada { min-height: 262mm; display: flex; flex-direction: column; break-after: page; }
+  .portada-top { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--borde); padding-bottom: 12px; }
+  .marca { display: flex; align-items: center; gap: 10px; }
+  .marca svg { height: 36px; width: auto; display: block; }
+  .marca-txt { font-weight: 800; font-size: 15pt; letter-spacing: -0.01em; }
+  .portada-fecha { font-size: 8pt; color: var(--tinta3); font-weight: 600; }
+  .portada-mid { padding: 26px 0 20px; }
+  .portada-eyebrow { display: inline-block; background: var(--marca-claro); color: var(--marca); font-weight: 800; font-size: 8pt; letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 12px; border-radius: 999px; margin-bottom: 14px; }
+  .portada h1 { font-size: 34pt; line-height: 1.05; letter-spacing: -0.025em; font-weight: 800; color: var(--tinta); }
+  .portada h2 { font-size: 15.5pt; line-height: 1.28; font-weight: 600; color: var(--tinta2); margin-top: 10px; max-width: 158mm; }
+  .portada-intro { margin-top: 14px; font-size: 9.4pt; color: var(--tinta2); max-width: 162mm; line-height: 1.55; }
+  .portada-roles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 18px; }
+  .rol-card { border: 1px solid var(--borde); border-radius: 10px; padding: 8px 10px; background: var(--fondo); }
+  .rol-card b { display: block; font-size: 9pt; margin-bottom: 1px; }
+  .rol-card span { font-size: 7.5pt; color: var(--tinta2); line-height: 1.35; display: block; }
+  .portada-indice { margin-top: auto; border-top: 1px solid var(--borde); padding-top: 12px; }
+  .portada-indice .et { margin-bottom: 6px; color: var(--tinta3); }
+  .indice { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 22px; list-style: none; padding: 0; }
+  .indice li { display: flex; gap: 8px; font-size: 8.4pt; color: var(--tinta2); padding: 1.5px 0; }
+  .indice li b { color: var(--marca); font-weight: 800; width: 16px; flex: none; }
+  .portada-nota { margin-top: 10px; font-size: 7.6pt; color: var(--tinta3); }
+
+  /* ===== Bloques ===== */
+  .bloque { margin-bottom: 4mm; }
+  .bloque-cab { display: flex; align-items: flex-start; gap: 10px; margin: 2mm 0 2.5mm; padding-bottom: 6px; border-bottom: 2px solid var(--tinta); break-after: avoid; }
+  .bloque-num { flex: none; width: 24px; height: 24px; border-radius: 8px; background: var(--tinta); color: #fff; font-weight: 800; font-size: 10pt; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+  .bloque-cab h2 { font-size: 14pt; letter-spacing: -0.015em; line-height: 1.15; }
+  .bloque-cab p { font-size: 8.2pt; color: var(--tinta2); margin-top: 1px; }
+
+  /* ===== Fichas de módulo ===== */
+  .modulo {
+    break-inside: avoid;
+    border: 1px solid var(--borde);
+    border-left: 4px solid var(--acc, var(--marca));
+    border-radius: 10px;
+    background: #fdfcfa;
+    padding: 8px 11px 9px;
+    margin-bottom: 6px;
+  }
+  .g-diario { --acc: #b04a1f; --acc-cl: #fbeee6; }
+  .g-crecimiento { --acc: #b8862b; --acc-cl: #fbf1dd; }
+  .g-numeros { --acc: #1d5f9c; --acc-cl: #e8f0f8; }
+  .g-panaderia { --acc: #57504a; --acc-cl: #eeece6; }
+  .g-publico { --acc: #1b7a48; --acc-cl: #e7f3ec; }
+  .g-admin { --acc: #3d2f2a; --acc-cl: #eee9e4; }
+  .mod-cab { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .mod-num { flex: none; width: 21px; height: 21px; border-radius: 6px; background: var(--acc); color: #fff; font-size: 8.4pt; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .mod-tit { display: flex; align-items: baseline; gap: 7px; flex: 1; min-width: 0; flex-wrap: wrap; }
+  .mod-tit h3 { font-size: 11.4pt; letter-spacing: -0.012em; line-height: 1.2; }
+  .roles { display: flex; gap: 4px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+  .rol { font-size: 6.6pt; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+  .rol-dueno { background: var(--marca-claro); color: #8a3816; }
+  .rol-ayudante { background: var(--azul-claro); color: #164a7a; }
+  .rol-super { background: #e9e4de; color: #3d2f2a; }
+  .rol-publico { background: var(--verde-claro); color: #145c36; }
+  .que-hace { font-size: 8.9pt; color: var(--tinta); margin-bottom: 6px; }
+  .que-hace .et { display: inline; margin-right: 4px; }
+  .mod-grid { display: grid; grid-template-columns: 1.32fr 1fr; gap: 10px; align-items: start; }
+  .pasos ol { padding-left: 15px; }
+  .pasos li { margin-bottom: 2.5px; }
+  .pasos li::marker { font-weight: 800; color: var(--acc); }
+  .lado { border-left: 1px solid var(--borde); padding-left: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .ayuda p { color: var(--tinta); }
+  .cumple ul { list-style: none; padding: 0; }
+  .cumple li { position: relative; padding-left: 11px; margin-bottom: 2px; color: var(--tinta2); }
+  .cumple li::before { content: ''; position: absolute; left: 0; top: 4.2px; width: 5px; height: 5px; border-radius: 50%; background: var(--azul); }
+  .nota-mod { margin-top: 5px; font-size: 7.6pt; color: var(--tinta2); background: var(--acc-cl); border-radius: 6px; padding: 4px 8px; }
+  .nota-mod b { color: var(--tinta); }
+
+  /* ===== Matriz ===== */
+  .pagina-nueva { break-before: page; }
+  table.matriz { width: 100%; border-collapse: collapse; font-size: 7.7pt; line-height: 1.35; }
+  table.matriz th { text-align: left; background: var(--tinta); color: #fff; font-weight: 700; padding: 5px 7px; font-size: 7.4pt; letter-spacing: 0.02em; }
+  table.matriz td { padding: 4.5px 7px; border-bottom: 1px solid var(--borde); vertical-align: top; }
+  table.matriz tr:nth-child(even) td { background: #faf9f6; }
+  table.matriz tr { break-inside: avoid; }
+  table.matriz td:first-child { font-weight: 700; width: 30%; }
+  table.matriz td:nth-child(2) { color: var(--azul); font-weight: 600; width: 21%; }
+  table.matriz td:last-child { color: var(--tinta2); }
+  .matriz-intro { font-size: 8.6pt; color: var(--tinta2); margin-bottom: 8px; }
+
+  /* ===== Cierre ===== */
+  .cierre-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 12px; margin-top: 10px; align-items: start; }
+  .caja { border: 1px solid var(--borde); border-radius: 12px; padding: 11px 13px; background: var(--fondo); break-inside: avoid; }
+  .caja h3 { font-size: 10.5pt; margin-bottom: 5px; letter-spacing: -0.01em; }
+  .caja p { font-size: 8.4pt; color: var(--tinta2); margin-bottom: 5px; }
+  .caja p:last-child { margin-bottom: 0; }
+  table.credenciales { width: 100%; border-collapse: collapse; font-size: 8pt; margin-top: 4px; }
+  table.credenciales th { text-align: left; font-size: 7.1pt; text-transform: uppercase; letter-spacing: 0.05em; color: var(--tinta3); padding: 3px 4px; border-bottom: 1px solid var(--borde); }
+  table.credenciales td { padding: 4px 4px; border-bottom: 1px solid var(--borde); vertical-align: top; }
+  table.credenciales tr:last-child td { border-bottom: 0; }
+  .glosario { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; margin-top: 4px; }
+  .glosario div { font-size: 8pt; color: var(--tinta2); }
+  .glosario b { color: var(--tinta); }
+  .fuera-lista { margin: 4px 0 0; padding-left: 15px; font-size: 8.4pt; color: var(--tinta2); }
+  .fuera-lista li { margin-bottom: 2px; }
+  .destacado { display: inline-block; background: var(--azul-claro); color: #164a7a; font-weight: 700; border-radius: 5px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<!-- ===================== PORTADA ===================== -->
+<section class="portada">
+  <div class="portada-top">
+    <div class="marca">
+      <svg viewBox="0 0 740 500" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path fill="#3c1e0f" d="M488.5 305.2C488.9 304.3 491.2 297.9 493.5 291C518.1 218.8 507.3 136.4 468.8 101.5C463 96.3 448.7 87.9 447.6 89.1C447.3 89.4 449.5 93.4 452.6 98.1C474.2 130.6 485 169.1 485 213.2L485 231.3 481.9 237.4C469.4 262 448.6 280.4 422.3 289.9C413.4 293.2 397.1 297.4 396.3 296.7C396.1 296.4 397.2 292.2 398.9 287.3C404.9 269.5 406.5 258.8 406.5 235.5C406.5 217.6 406.2 212.8 404.2 203.2C390.6 135.9 338.8 82.2 281.2 75.8C257 73.1 234 80.1 210.7 97.1C202.6 103 201.8 102.9 206.2 96.9C230.3 63.4 285.5 42 352.5 40.3C410.3 38.8 458.2 50.2 493.6 73.8C559.1 117.6 560.3 230.6 496.1 300.2C490 306.8 487 308.8 488.5 305.2Z"/>
+        <path fill="#3c1e0f" d="M354 299.3C337.4 298.4 294.8 291.4 293 289.3C292.6 288.8 291.1 285.6 289.5 282C277.1 253.3 252 227.1 224.7 214.5C173 190.6 115.8 200.1 76.8 239.2C71.9 244 67.7 248 67.4 248C66.3 248 68 236.8 70.6 227.1C76.2 205.7 87.3 187.7 107 167.9C151.8 123 213.5 105.8 267.7 123.1C322.1 140.5 358.2 185.3 368.1 247.5C369.6 256.6 369.9 285.6 368.7 294.2L367.9 300 363.7 299.8C361.4 299.7 357 299.5 354 299.3Z"/>
+        <path fill="#3c1e0f" d="M68.2 470.5C19.9 456.9 13.8 359.4 56.9 290C84.9 245 125.2 221.5 171.5 223.3C209.1 224.8 241.5 242.9 262.5 274.3C268.6 283.3 269.2 285.3 265.8 284.5C187.7 266.2 112.5 296.9 79.2 360.8C54 409.3 62.4 463.3 95.3 464.2C102.6 464.4 102.5 465.2 94.4 468.4C86.1 471.7 75.6 472.6 68.2 470.5Z"/>
+        <path fill="#b75927" d="M336.2 398.9C322.8 397.7 299.8 391 292.4 386.2C291.5 385.7 292 383.1 294 377C302.5 351.4 303 324.6 295.5 298.7C294.2 294.2 293.3 290.4 293.4 290.2C293.6 290.1 299.3 291.1 306.1 292.5C332.5 297.9 363.7 301.2 369.2 299.1C373.8 297.4 380.3 274.9 381.9 255.7C387.6 182.3 334.6 114.2 262 101.4C249.8 99.3 225.6 99.3 214 101.4C201.5 103.6 201.8 102.9 216.6 93.1C238.5 78.6 259.8 73.1 282.7 76C339.6 83.1 390.7 136.6 404.2 203.2C406.2 212.8 406.5 217.6 406.5 235.5C406.5 258.8 404.9 269.5 398.9 287.3C397.2 292.2 396.1 296.4 396.3 296.7C397.1 297.4 413.4 293.2 422.3 289.9C446.4 281.2 467 264.2 478.6 243.4C483.6 234.5 484.4 234.3 483.5 242.6C482.2 255.2 477.2 276.8 472.1 292C447.7 364.9 397.5 404.5 336.2 398.9Z"/>
+        <path fill="#b75927" d="M442 384.9C439 384.4 436.2 383.6 435.7 383.1C435.2 382.6 438.3 378.8 443 374.4C458.1 360 470.9 342.2 481 321.7C485.7 312.1 488.2 308.5 494.6 301.7C538.6 255.1 554.4 188.6 535.5 130.2L532.1 119.8 535.8 120.5C537.8 120.9 543.8 122.7 549 124.7C606.9 146 649.7 192.4 656.1 240.5C657.2 249.4 657 269.4 655.6 270.7C655.2 271.1 653 269.2 650.7 266.5C648.5 263.7 642.2 257 636.9 251.5C627.5 241.8 627.2 241.3 626.1 235C624.4 225.9 618.5 214.2 616.5 216.1C616.3 216.3 615.2 221.3 614 227C607.9 257.5 592 289.1 568.5 317.5C528.8 365.4 480.4 391.2 442 384.9Z"/>
+        <path fill="#df9b3a" d="M635 470.4C623.2 467.2 617.9 463.2 594 439C565.1 409.8 549.7 399.4 522 390.4C510.8 386.8 510.7 386.7 518.1 383C568.7 357.6 621.3 293 625.7 250.9C626.6 241.7 627 241.6 635 249.5C672.7 286.6 694.1 334.7 695.7 385.5C697.4 443.5 671.2 480.1 635 470.4Z"/>
+        <path fill="#df9b3a" d="M89 463.1C66.6 456.3 58.3 419.4 70.6 382.1C86.8 332.8 130.9 294.7 185.4 282.8C206.3 278.2 263.7 280.9 269.5 286.7C270.2 287.4 272.2 291.4 274 295.6C284.2 320.1 285.7 348.9 278.3 373.5L276.4 379.5 261 380.1C230.3 381.4 203.4 387.9 179.8 399.7C160.9 409.1 150.9 417 128.5 440.4C107.8 462.1 105.3 464 97.3 463.9C94.1 463.9 90.4 463.5 89 463.1Z"/>
+      </svg>
+      <span class="marca-txt">YMRO-FLOUR</span>
+    </div>
+    <span class="portada-fecha">Guía de módulos · Versión 1.0</span>
+  </div>
+
+  <div class="portada-mid">
+    <span class="portada-eyebrow">Manual de uso y alcance</span>
+    <h1>Guía de módulos<br>de YMRO-FLOUR</h1>
+    <h2>Qué hace cada módulo, cómo se usa paso a paso, en qué te ayuda y qué necesidad del sistema cumple.</h2>
+    <p class="portada-intro">Esta guía recorre todos los módulos de la aplicación —los de la panadería, los de la página pública para los clientes y los de administración de YMRO-FLOUR— y explica cada uno con la misma estructura: qué hace, cómo se usa, en qué ayuda y a cuál de los requisitos acordados responde. Cada ficha es independiente, así que puedes leerla en el orden que quieras o buscar directamente el módulo que necesites.</p>
+
+    <div class="portada-roles">
+      <div class="rol-card"><b>Dueño/a</b><span>Ve y usa todo lo de su panadería: caja, pedidos, clientes, costos, utilidad, meta, cobro, equipo y ajustes.</span></div>
+      <div class="rol-card"><b>Ayudante</b><span>Día a día: caja, pedidos, encargos, clientes fijos, clientes y QR. Sin costos, recetas ni finanzas.</span></div>
+      <div class="rol-card"><b>Superadmin</b><span>Administra YMRO-FLOUR: crea y pausa panaderías y controla el cobro mensual.</span></div>
+      <div class="rol-card"><b>Público</b><span>Sin sesión: entra desde el QR o el enlace de la panadería para registrarse y recibir promociones.</span></div>
+    </div>
+  </div>
+
+  <div class="portada-indice">
+    <div class="et">Contenido</div>
+    <ol class="indice">
+      <li><b>1</b> Ingreso y operación diaria <span style="color:#837b73">· fichas 01 a 07</span></li>
+      <li><b>2</b> Crecimiento <span style="color:#837b73">· ficha 08</span></li>
+      <li><b>3</b> Números de la panadería <span style="color:#837b73">· fichas 09 a 13</span></li>
+      <li><b>4</b> Gestión de la panadería <span style="color:#837b73">· fichas 14 a 16</span></li>
+      <li><b>5</b> El cliente final <span style="color:#837b73">· fichas 17 y 18</span></li>
+      <li><b>6</b> Administración de YMRO-FLOUR <span style="color:#837b73">· fichas 19 y 20</span></li>
+      <li><b>7</b> Matriz de cumplimiento de requisitos</li>
+      <li><b>8</b> Cómo probar la demo, glosario y alcance</li>
+    </ol>
+    <p class="portada-nota">Cada ficha indica con etiquetas de color quién puede usar el módulo. Las rutas entre paréntesis (por ejemplo <code>/app/caja</code>) son la dirección dentro de la aplicación.</p>
+  </div>
+</section>
+
+<!-- ===================== BLOQUE 1 ===================== -->
+<section class="bloque">
+  <div class="bloque-cab">
+    <span class="bloque-num">1</span>
+    <div>
+      <h2>Ingreso y operación diaria</h2>
+      <p>Lo que se usa todos los días: entrar, mirar cómo va la semana, registrar caja, pedidos, encargos, clientes fijos y el QR del barrio.</p>
+    </div>
+  </div>
+
+  <article class="modulo g-diario">
+    <div class="mod-cab">
+      <span class="mod-num">01</span>
+      <div class="mod-tit"><h3>Ingreso a la aplicación</h3><code>/login</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span><span class="rol rol-ayudante">Ayudante</span><span class="rol rol-super">Superadmin</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Es la puerta de entrada. Pide correo y contraseña, valida cada campo en el momento y muestra mensajes claros en español. Al entrar, cada persona va a su espacio: el dueño y el ayudante a la app de la panadería; el superadmin a la administración.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li>Abre la dirección de la aplicación y escribe tu correo y contraseña (el ícono del ojo muestra u oculta la contraseña).</li>
+          <li>Arriba a la derecha tienes los controles de accesibilidad: sol/luna cambia entre modo claro y oscuro, y <strong>A− / A+</strong> ajusta el tamaño del texto (el porcentaje vuelve al 100 %). La preferencia queda guardada.</li>
+          <li>Pulsa <strong>Entrar</strong>. Si falta un dato, el cursor salta al primer campo con problema y el error aparece debajo del campo.</li>
+          <li>Si la contraseña no es correcta verás <em>“El correo o la contraseña no son correctos. Revísalos e inténtalo de nuevo.”</em>; si falla internet, un aviso de conexión.</li>
+          <li>Ya adentro, usa la barra inferior (Inicio, Caja, Pedidos, Clientes, Más) en el celular, o el menú lateral en el computador. <strong>Salir</strong> cierra la sesión.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Entrar sin fricción, sin textos de relleno y sabiendo siempre qué corregir.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Acceso por roles.</li>
+            <li>Mensajes de error claros y en español.</li>
+            <li>Validación accesible: el error se anuncia y el foco va al campo.</li>
+            <li>Contraste claro/oscuro y zoom de texto de 90 % a 150 %.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-diario">
+    <div class="mod-cab">
+      <span class="mod-num">02</span>
+      <div class="mod-tit"><h3>Inicio</h3><code>/app</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span><span class="rol rol-ayudante">Ayudante</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Es el tablero del día. Muestra tres indicadores de la semana: <strong>Ingresos</strong> (verde), <strong>Gastos</strong> (rojo) y <strong>Disponible o Faltante</strong> (azul o rojo). Cuando los ingresos superan los gastos, <strong>Disponible</strong> lleva un chulito verde; cuando los gastos superan los ingresos, <strong>Faltante</strong> lleva un símbolo de alerta rojo. También muestra la gráfica de ventas y gastos por día (al tocar o hacer clic en un día se abre su detalle), la meta de la semana con su barra de avance, los pedidos en cola y los encargos próximos con sus estados <strong>Atrasado</strong> (rojo), <strong>Hoy</strong> (verde) y <strong>Próximo</strong> (amarillo), en orden cronológico. Si hay productos con margen por revisar, aparece una alerta. El plegable <strong>Más detalles de la semana</strong> muestra formas de pago, entregas fijas de hoy, fiados y utilidad del mes.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li>Mira los tres indicadores: resumen inmediato del dinero de la semana.</li>
+          <li>Revisa la gráfica de ventas y gastos por día y la meta. Toca un día para ver sus ventas y gastos; en computador también aparecen al pasar el cursor.</li>
+          <li>Si no hay meta definida, pulsa <strong>Definir meta</strong>.</li>
+          <li>Toca <strong>Ver todos</strong> en Pedidos o Encargos para ir al módulo.</li>
+          <li>Abre <strong>Más detalles de la semana</strong> cuando necesites el detalle.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Ver en segundos cómo va la panadería y qué necesita atención hoy.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Panel de resumen semanal.</li>
+            <li>Colores semánticos (ingresos, gastos, disponible) y avisos visuales de alerta y logro.</li>
+            <li>Detalle diario de la gráfica accesible en móvil y escritorio.</li>
+            <li>Interfaz menos saturada con secciones plegables.</li>
+            <li>Navegación móvil con barra inferior.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-diario">
+    <div class="mod-cab">
+      <span class="mod-num">03</span>
+      <div class="mod-tit"><h3>Caja</h3><code>/app/caja</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span><span class="rol rol-ayudante">Ayudante</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Lleva la caja de la semana (de lunes a domingo, con flechas para cambiar de semana). Resume <strong>Ingresos</strong>, <strong>Gastos</strong>, <strong>Disponible o Faltante</strong> y <strong>Fiados por cobrar</strong>; alerta si los gastos superan los ingresos. El plegable <strong>Análisis de la semana</strong> guarda la gráfica, los medios de pago y las categorías de gasto. Lista los movimientos (los seis más recientes y <strong>Ver todos</strong>) y los fiados pendientes con su botón <strong>Abonar</strong>.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li><strong>Registrar venta</strong>: monto, medio de pago (Efectivo, Nequi, Daviplata o Transferencia), qué vendiste y fecha; guarda.</li>
+          <li><strong>Registrar gasto</strong>: categoría (Insumos, Gas, Arriendo, Sueldos u Otros), descripción, monto, medio y fecha; guarda.</li>
+          <li><strong>Registrar fiado</strong>: cliente, WhatsApp, monto y, si abonó algo, cuánto y con qué medio.</li>
+          <li>En <strong>Fiados por cobrar</strong>, pulsa <strong>Abonar</strong> en un fiado para anotar el pago recibido.</li>
+          <li><strong>Corte de caja</strong>: elige desde y hasta, revisa el resumen y pulsa <strong>Descargar CSV</strong>.</li>
+          <li>Usa las flechas de la semana para revisar semanas anteriores.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Saber cuánto entra, cuánto sale, qué queda y quién debe, y exportar el reporte para llevar las cuentas.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Caja semanal con gastos y fiados.</li>
+            <li>Exportación: corte por rango de fechas en CSV.</li>
+            <li>Colores semánticos y textos cortos.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-diario">
+    <div class="mod-cab">
+      <span class="mod-num">04</span>
+      <div class="mod-tit"><h3>Pedidos para recoger</h3><code>/app/pedidos</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span><span class="rol rol-ayudante">Ayudante</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Administra la cola de pedidos internos que anotas en el mostrador, por llamada o por WhatsApp. El QR y la página pública son solo para que los clientes se registren y reciban promociones; no reciben pedidos. Cada pedido tiene código, cliente, productos, total, pago (pagado o paga al recoger) y fecha y hora de recogida. El estado avanza de <strong>pendiente</strong> a <strong>listo</strong> y luego a <strong>entregado</strong>; también se puede cancelar. Las pestañas filtran por En cola, Pendientes, Listos, Entregados, Cancelados y Todos.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li><strong>Nuevo pedido</strong> (mostrador): nombre y WhatsApp, agrega productos y cantidades, fecha y hora de recogida, forma de pago (al recoger o ya pagó) con su medio y nota opcional; crea el pedido.</li>
+          <li>Anota aquí también los pedidos que te hagan por llamada o WhatsApp; el QR no crea pedidos.</li>
+          <li>Cuando esté empacado, pulsa <strong>Marcar listo</strong>.</li>
+          <li>Al entregarlo, pulsa <strong>Entregar</strong>: si el cliente paga al recoger confirmas el medio de pago; la venta entra a la Caja automáticamente.</li>
+          <li>Si el pedido se cae, pulsa <strong>Cancelar</strong> (pide confirmación).</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>No perder pedidos ni confundir entregas, y cuadrar la caja en el momento de entregar.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Pedidos para recoger anotados en el mostrador, por llamada o por WhatsApp.</li>
+            <li>Estados claros: pendiente, listo, entregado y cancelado.</li>
+            <li>Conexión con la caja al entregar.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-diario">
+    <div class="mod-cab">
+      <span class="mod-num">05</span>
+      <div class="mod-tit"><h3>Encargos</h3><code>/app/encargos</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span><span class="rol rol-ayudante">Ayudante</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Registra pedidos especiales (tortas, roscones u otros) con fecha y hora de entrega, valor total, costo estimado y abono inicial. El abono entra a la caja al crear el encargo; el saldo se cobra al entregar. Avisa con etiquetas <strong>Se entrega hoy</strong> o <strong>Atrasado</strong>. Estados: pendiente, listo, entregado o cancelado.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li><strong>Nuevo encargo</strong>: cliente, WhatsApp, qué encargó, fecha y hora de entrega, valor total, costo estimado (opcional), abono inicial y su medio, y nota. El abono queda registrado como ingreso.</li>
+          <li>Cuando esté listo, pulsa <strong>Marcar listo</strong>.</li>
+          <li>Al entregar, pulsa <strong>Entregar</strong>: eliges el medio de pago del saldo y confirmas; el saldo entra a la caja.</li>
+          <li>Si cambian datos, <strong>Editar</strong> (el abono inicial no se modifica allí).</li>
+          <li>Si se cancela, <strong>Cancelar</strong>: el abono ya registrado no se borra; si lo devuelves, anótalo como gasto.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Organizar los pedidos especiales y no olvidar entregas ni saldos por cobrar.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Encargos con abono, saldo, fecha de entrega y estados.</li>
+            <li>Alimenta la utilidad atribuible (encargos entregados).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-diario">
+    <div class="mod-cab">
+      <span class="mod-num">06</span>
+      <div class="mod-tit"><h3>Clientes fijos (B2B)</h3><code>/app/b2b</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span><span class="rol rol-ayudante">Ayudante</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Gestiona clientes recurrentes (cafeterías, fondas, tiendas u oficinas) con días, hora y productos fijos. La app arma sola las entregas de cada semana. Tiene dos vistas: <strong>Entregas</strong> (total de la semana, cobrado, por cobrar y número de entregas) y <strong>Planes y clientes</strong>. Cada entrega se puede confirmar, omitir, reprogramar o marcar pagada.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li><strong>Nuevo cliente fijo</strong>: nombre, tipo, contacto, WhatsApp, días de entrega, hora, productos con cantidad y precio acordado; crea el plan.</li>
+          <li>Cada semana, en <strong>Entregas</strong>, pulsa <strong>Entregar</strong> y confirma: eliges si queda pagada o por cobrar. La venta suma a la caja.</li>
+          <li>Cuando te paguen una entrega pendiente, pulsa <strong>Marcar pagada</strong>.</li>
+          <li>Si un día no entregas, <strong>Omitir</strong> (no suma a caja); si luego la haces, <strong>Reprogramar</strong>.</li>
+          <li>En <strong>Planes y clientes</strong> puedes editar, desactivar (y reactivar después) o eliminar un plan si no tiene entregas hechas.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Asegurar el ingreso que se repite cada semana y cobrar a tiempo.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Clientes fijos B2B con entregas automáticas cada semana.</li>
+            <li>Alimenta la utilidad atribuible (entregas de clientes fijos).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-diario">
+    <div class="mod-cab">
+      <span class="mod-num">07</span>
+      <div class="mod-tit"><h3>Clientes y QR</h3><code>/app/clientes</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span><span class="rol rol-ayudante">Ayudante</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Reúne a los clientes del barrio que se registraron desde la página pública para recibir promociones por WhatsApp. Muestra cuántos hay, cuántos aceptan promociones y cuántos se dieron de baja. Incluye tu QR (descargable en imagen) y tu enlace público para copiar, las reglas de las promociones y la lista de clientes con buscador. El QR solo registra clientes para promociones; no recibe pedidos.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li>Descarga el QR con <strong>Descargar QR</strong> o copia el enlace con <strong>Copiar enlace</strong>.</li>
+          <li>Ponlo en el mostrador o en la bolsa: el cliente lo escanea, deja su nombre y WhatsApp y se registra para recibir promociones.</li>
+          <li>En <strong>Clientes del barrio</strong>, busca por nombre o celular.</li>
+          <li>Si alguien pide no recibir más promociones, pulsa <strong>Dar de baja</strong>; si cambia de opinión, <strong>Reactivar</strong>.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Hacer crecer una base de clientes propia para enviar promociones por WhatsApp, respetando la decisión de cada persona.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Clientes y QR por panadería, solo para registro y promociones.</li>
+            <li>Consentimiento explícito y baja de promociones.</li>
+            <li>Enlace público <code>/r/{cuenta_id}</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+</section>
+
+<!-- ===================== BLOQUE 2 ===================== -->
+<section class="bloque">
+  <div class="bloque-cab">
+    <span class="bloque-num">2</span>
+    <div>
+      <h2>Crecimiento</h2>
+      <p>Herramientas para vender lo que sobra y mantener cerca a los clientes del barrio.</p>
+    </div>
+  </div>
+
+  <article class="modulo g-crecimiento">
+    <div class="mod-cab">
+      <span class="mod-num">08</span>
+      <div class="mod-tit"><h3>Promociones de sobrantes</h3><code>/app/promociones</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Crea campañas para ofrecer lo que sobró del día a los clientes que aceptaron promociones. Muestra cuántos clientes aceptan, cuántas campañas llevas hoy frente al límite recomendado y el total. Cada campaña genera chats individuales de WhatsApp con enlace <strong>wa.me</strong>; la app <strong>nunca envía mensajes por ti</strong>: tú abres el chat, envías y marcas <strong>Ya envié</strong>.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li><strong>Nueva campaña</strong>: elige el producto con sobrantes, escribe unidades disponibles, cupos (paquetes), unidades por paquete y precio del paquete.</li>
+          <li>Revisa o ajusta el mensaje para WhatsApp (verás la vista previa y la utilidad estimada) y pulsa <strong>Crear campaña</strong>.</li>
+          <li>Entra a la campaña y pulsa <strong>Enviar por WhatsApp</strong> en cada cliente: se abre el chat con el texto listo y un enlace personal de baja.</li>
+          <li>Vuelve a la app y marca <strong>Ya envié</strong> en cada cliente.</li>
+          <li>Al terminar, anota las unidades vendidas y pulsa <strong>Guardar vendidas</strong>: verás la utilidad del sobrante.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Recuperar dinero de lo que no se vendió y atraer clientes sin cansarlos.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Campañas de WhatsApp por <code>wa.me</code> con confirmación manual “Ya envié”.</li>
+            <li>Sin API de WhatsApp y con enlace de baja en cada mensaje.</li>
+            <li>Alimenta la utilidad atribuible (sobrantes vendidos).</li>
+          </ul>
+        </div>
+        <div class="nota-mod"><b>Ojo:</b> el límite diario de campañas y el aviso por más de 10 chats son recomendaciones para no saturar a tus clientes, nunca bloqueos.</div>
+      </div>
+    </div>
+  </article>
+</section>
+
+<!-- ===================== BLOQUE 3 ===================== -->
+<section class="bloque">
+  <div class="bloque-cab">
+    <span class="bloque-num">3</span>
+    <div>
+      <h2>Números de la panadería</h2>
+      <p>Costos, margen, utilidad, meta y cobro. Son los módulos que ve solo el dueño o la dueña.</p>
+    </div>
+  </div>
+
+  <article class="modulo g-numeros">
+    <div class="mod-cab">
+      <span class="mod-num">09</span>
+      <div class="mod-tit"><h3>Costos y precios</h3><code>/app/costos</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Guarda tus insumos con su precio actual y tus productos con su receta. Calcula al instante el costo por unidad (insumos más gas, dividido entre el rendimiento) y el margen en pesos y en porcentaje. Tiene dos vistas: <strong>Productos</strong> e <strong>Insumos y precios</strong>.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li>En <strong>Insumos y precios</strong>, pulsa <strong>Nuevo insumo</strong>: nombre, unidad (g, ml o unidad) y precio de compra; guarda.</li>
+          <li>En Productos, pulsa <strong>Nuevo producto</strong>: nombre, categoría, precio de venta, rendimiento de la receta y gas por hornada.</li>
+          <li>Agrega los insumos de la receta con su cantidad; abajo se actualiza el costo y el margen en vivo.</li>
+          <li>Si cambias el precio de venta, elige el motivo: <strong>Corrección de margen</strong> (para que la diferencia cuente en la utilidad del mes) u <strong>Otro</strong>.</li>
+          <li>Guarda. Si un producto no tiene receta, queda marcado <strong>Sin receta</strong> y su costo solo incluye el gas.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Saber cuánto te cuesta de verdad cada producto y fijar precios que te dejen ganancia.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Costos y márgenes con recetas, gas y rendimiento.</li>
+            <li>Base del reporte de margen.</li>
+            <li>Registra la corrección de margen para la utilidad atribuible.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-numeros">
+    <div class="mod-cab">
+      <span class="mod-num">10</span>
+      <div class="mod-tit"><h3>Reporte de margen</h3><code>/app/margen</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Clasifica tus productos según su margen: <strong>Margen saludable</strong> (igual o mayor al mínimo que definiste), <strong>Margen bajo</strong> (gana, pero menos del mínimo), <strong>Se vende con pérdida</strong> (el precio no cubre insumos y gas) y <strong>Sin receta</strong>. Muestra margen promedio, cuántos están saludables y cuántos por revisar, la tabla por producto y los que más dejan por unidad. El plegable <strong>¿Qué significa cada estado?</strong> explica cada caso.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li>Revisa los tres indicadores: margen promedio, margen saludable y por revisar.</li>
+          <li>Filtra <strong>Por revisar</strong> para ver los productos que necesitan atención.</li>
+          <li>Toca un producto para editarlo y ajustar su precio o su receta.</li>
+          <li>Cambia tu margen mínimo en <strong>Ajustes</strong> cuando quieras.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Detectar qué productos pierden plata o dejan poco y decidir con datos si subir el precio o ajustar la receta.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Reporte de margen con semáforo por estado.</li>
+            <li>Alertas de margen en Inicio.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-numeros">
+    <div class="mod-cab">
+      <span class="mod-num">11</span>
+      <div class="mod-tit"><h3>Utilidad atribuible</h3><code>/app/utilidad</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Calcula la ganancia del mes según el acuerdo con YMRO-FLOUR contando solo cinco rubros: sobrantes vendidos, pedidos entregados, entregas de clientes fijos, encargos entregados y corrección de margen. Muestra la <strong>utilidad del mes</strong>, el <strong>cargo variable</strong> (20 % de la utilidad positiva) y el <strong>tope</strong>. Los plegables <strong>Qué se contó este mes</strong> y <strong>Cómo se calcula la utilidad atribuible</strong> explican el detalle.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li>Elige el mes con las flechas.</li>
+          <li>Lee la <strong>Utilidad del mes</strong>: azul si es positiva, roja si es negativa.</li>
+          <li>Revisa el <strong>Cargo variable</strong> y el tope.</li>
+          <li>Abre los plegables para ver cuánto aportó cada rubro y las reglas del cálculo.</li>
+          <li>Compara con <strong>Mi cobro</strong> para ver tu factura completa.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Entender con transparencia de dónde sale tu utilidad y cuánto te corresponde pagar por el cargo variable.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Utilidad atribuible con los cinco rubros del acuerdo.</li>
+            <li>Cargo variable del 20 % de la utilidad positiva con tope de $200.000 al mes.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-numeros">
+    <div class="mod-cab">
+      <span class="mod-num">12</span>
+      <div class="mod-tit"><h3>Meta semanal</h3><code>/app/meta</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Permite fijar una meta para la semana, de ventas o de utilidad disponible. Muestra el avance con una barra, cuánto falta y sugerencias (+10 % sobre lo que llevas en la semana). Puedes navegar entre semanas y volver a la semana actual.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li>Elige el tipo de meta: <strong>Meta de ventas</strong> o <strong>Meta de utilidad disponible de la semana</strong>.</li>
+          <li>Escribe el monto o usa el botón de sugerencia.</li>
+          <li>Guarda la meta.</li>
+          <li>Vuelve cuando quieras: la barra muestra el avance y el Inicio la resume.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Tener un objetivo semanal sencillo y ver si lo vas cumpliendo.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Meta semanal de ventas o de utilidad.</li>
+            <li>Progreso visible en Inicio y en el módulo.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-numeros">
+    <div class="mod-cab">
+      <span class="mod-num">13</span>
+      <div class="mod-tit"><h3>Mi cobro</h3><code>/app/cobro</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Muestra tu factura mensual de YMRO-FLOUR: total del mes, parte de <strong>infraestructura</strong> (reparto en partes iguales del costo real de Amplify entre panaderías activas), <strong>mantenimiento</strong> ($250.000 cada 4 meses, en los meses 4, 8, 12… desde la creación) y <strong>cargo variable</strong> (20 % de la utilidad positiva, tope $200.000 al mes). Incluye desglose, notas <strong>Bueno saber</strong> e historial de cobros con su estado (Pagado o Pendiente de pago).</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li>Elige el mes.</li>
+          <li>Revisa el total y cada uno de los tres conceptos.</li>
+          <li>Mira tu parte de infraestructura, el detalle del cargo variable y las notas.</li>
+          <li>Consulta el historial de cobros generados y su estado de pago.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Saber cuánto pagas y por qué, sin sorpresas.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Facturación transparente: infraestructura repartida, mantenimiento y cargo variable con tope.</li>
+            <li>Solo la ve el dueño o la dueña.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+</section>
+
+<!-- ===================== BLOQUE 4 ===================== -->
+<section class="bloque">
+  <div class="bloque-cab">
+    <span class="bloque-num">4</span>
+    <div>
+      <h2>Gestión de la panadería</h2>
+      <p>Las personas, la trazabilidad de lo que pasa y las preferencias del negocio.</p>
+    </div>
+  </div>
+
+  <article class="modulo g-panaderia">
+    <div class="mod-cab">
+      <span class="mod-num">14</span>
+      <div class="mod-tit"><h3>Equipo</h3><code>/app/equipo</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Lista a las personas de tu panadería (dueño o dueña y ayudantes) con su rol, estado y fecha de alta. Permite crear ayudantes con contraseña temporal (la escribes o se genera sola), verla una vez y copiarla para entregarla. También puedes desactivar y reactivar ayudantes. El plegable <strong>Qué puede hacer cada rol</strong> resume los permisos.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li>Pulsa <strong>Nuevo ayudante</strong>: nombre, correo y contraseña temporal (déjala vacía para que se genere sola).</li>
+          <li>Pulsa <strong>Crear ayudante</strong> y copia las credenciales que se muestran para entregárselas.</li>
+          <li>Para retirar el acceso, pulsa <strong>Desactivar</strong> y confirma; si la persona regresa, pulsa <strong>Reactivar</strong>.</li>
+          <li>El dueño o la dueña no se pueden desactivar desde aquí.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Delegar el día a día sin exponer costos, recetas ni información financiera.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Roles dueño y ayudante.</li>
+            <li>El ayudante no ve costos, recetas, finanzas, promociones, equipo, auditoría ni ajustes.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-panaderia">
+    <div class="mod-cab">
+      <span class="mod-num">15</span>
+      <div class="mod-tit"><h3>Turnos y auditoría</h3><code>/app/auditoria</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Es la bitácora de la panadería: registra cada movimiento importante (ventas, gastos, fiados, clientes, campañas, pedidos, clientes fijos, encargos, meta, precios, ajustes, equipo, cuenta y cobro) con quién lo hizo y cuándo. Agrupa los registros por día para revisar turnos. Puedes filtrar por tipo de movimiento, rango de fechas o texto y cargar más registros.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li>Elige el <strong>Tipo de movimiento</strong> (o déjalo en “Todo”).</li>
+          <li>Selecciona desde y hasta, o escribe una palabra en el campo de búsqueda.</li>
+          <li>Pulsa <strong>Buscar</strong>; <strong>Limpiar</strong> borra los filtros.</li>
+          <li>Pulsa <strong>Cargar más</strong> para ver registros anteriores.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Resolver dudas de caja (“¿quién registró este gasto?”) y tener control de lo que hace cada persona.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Auditoría y turnos con usuario, rol, cuenta, categoría y descripción.</li>
+            <li>Cada movimiento queda registrado con fecha y hora.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-panaderia">
+    <div class="mod-cab">
+      <span class="mod-num">16</span>
+      <div class="mod-tit"><h3>Ajustes</h3><code>/app/ajustes</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Reúne las preferencias de la panadería: <strong>margen mínimo saludable</strong> (de 0 % a 90 %, con botones rápidos de 20, 30, 40 y 50) y <strong>campañas de sobrantes recomendadas al día</strong> (de 0 a 10; 0 avisa siempre). Muestra los datos de tu panadería y de tu usuario, y en plegables los <strong>Fijos del acuerdo con YMRO-FLOUR</strong> y la <strong>Privacidad de tus datos</strong>.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li>Ajusta el margen mínimo y/o el límite de campañas diarias.</li>
+          <li>Pulsa <strong>Guardar cambios</strong>.</li>
+          <li>Abre los plegables para consultar las reglas del acuerdo y la privacidad.</li>
+          <li>Usa los accesos directos a Costos y precios, Promociones, Equipo, bitácora y Mi cobro.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Adaptar las alertas y recomendaciones a tu forma de trabajar.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Configuración del margen mínimo y del límite de campañas.</li>
+            <li>Comunica las reglas fijas del cobro.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+</section>
+
+<!-- ===================== BLOQUE 5 ===================== -->
+<section class="bloque">
+  <div class="bloque-cab">
+    <span class="bloque-num">5</span>
+    <div>
+      <h2>El cliente final</h2>
+      <p>Páginas públicas a las que llega el vecino desde el QR o desde un mensaje de WhatsApp, sin usuario ni contraseña.</p>
+    </div>
+  </div>
+
+  <article class="modulo g-publico">
+    <div class="mod-cab">
+      <span class="mod-num">17</span>
+      <div class="mod-tit"><h3>Página pública de la panadería</h3><code>/r/{cuenta_id}</code></div>
+      <div class="roles"><span class="rol rol-publico">Público</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Es la cara de la panadería para los vecinos, sin instalar nada ni crear cuenta. Tiene un solo formulario de registro para promociones: nombre, WhatsApp y la casilla obligatoria “Acepto recibir promociones…”. Al enviarlo, el cliente queda en la base de promociones para que la panadería le escriba por WhatsApp. No muestra productos ni precios y no recibe pedidos: solo muestra el nombre de la panadería y el formulario de registro.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso (para el cliente)</div>
+        <ol>
+          <li>Abre el enlace o escanea el QR de la panadería.</li>
+          <li>Escribe su nombre y su número de WhatsApp.</li>
+          <li>Marca la casilla “Acepto recibir promociones de la panadería por WhatsApp”.</li>
+          <li>Pulsa <strong>Quiero recibir promociones</strong>. Verá el mensaje “¡Ya estás en la lista!” y podrá registrar otro número si quiere.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Captar clientes para promociones sin tener que responder chats todo el día.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>URL pública <code>/r/{cuenta_id}</code> por panadería.</li>
+            <li>El formulario público solo crea clientes; nunca lee caja, costos, productos ni clientes.</li>
+            <li>Consentimiento explícito para promociones.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-publico">
+    <div class="mod-cab">
+      <span class="mod-num">18</span>
+      <div class="mod-tit"><h3>Baja de promociones</h3><code>/baja/{token}</code></div>
+      <div class="roles"><span class="rol rol-publico">Público</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Es el enlace personal que se agrega a cada mensaje de promoción. Al abrirlo, el cliente ve <strong>¿Dejar de recibir promociones?</strong> y confirma con <strong>Sí, darme de baja</strong>. La baja es inmediata: la panadería deja de verlo como destinatario y no vuelve a escribirle hasta que él mismo lo autorice de nuevo.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li>Abre el enlace del mensaje de WhatsApp.</li>
+          <li>Pulsa <strong>Sí, darme de baja</strong>.</li>
+          <li>Si el enlace ya se usó, verás <strong>Ya estás dado de baja</strong>.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Que cada persona decida qué mensajes quiere recibir, sin tener que pedírselo a la panadería.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Baja de promociones con consentimiento.</li>
+            <li>El enlace de baja va siempre en los mensajes de campaña.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+</section>
+
+<!-- ===================== BLOQUE 6 ===================== -->
+<section class="bloque">
+  <div class="bloque-cab">
+    <span class="bloque-num">6</span>
+    <div>
+      <h2>Administración de YMRO-FLOUR</h2>
+      <p>Los dos módulos del superadmin: las panaderías clientes y el cobro mensual.</p>
+    </div>
+  </div>
+
+  <article class="modulo g-admin">
+    <div class="mod-cab">
+      <span class="mod-num">19</span>
+      <div class="mod-tit"><h3>Panaderías (administración)</h3><code>/admin</code></div>
+      <div class="roles"><span class="rol rol-super">Superadmin</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Es el panel de YMRO-FLOUR para administrar las panaderías clientes: cuántas hay, cuántas están activas, pausadas y eliminadas, cuánto llevan facturado en el periodo y el estado de pago de cada una. Cada panadería muestra su código (por ejemplo <code>c_01H</code>), ciudad, dueño, cantidad de usuarios y de clientes.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li><strong>Nueva panadería</strong>: nombre, ciudad, nombre y correo del dueño, contraseña temporal; crea la panadería.</li>
+          <li><strong>Pausar</strong>: sus usuarios no pueden entrar, no se le generan cobros nuevos y se puede reactivar cuando quieras.</li>
+          <li><strong>Reactivar</strong> devuelve el acceso y los cobros.</li>
+          <li><strong>Eliminar</strong> es irreversible: los datos solo quedan para consulta histórica.</li>
+          <li><strong>Nueva contraseña</strong> genera una contraseña temporal nueva para el dueño.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Manejar en un solo lugar varias panaderías y sus accesos.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Rol superadmin.</li>
+            <li>Una app y una base de datos para varias panaderías.</li>
+            <li>Crear, pausar, reactivar y eliminar cuentas.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-admin">
+    <div class="mod-cab">
+      <span class="mod-num">20</span>
+      <div class="mod-tit"><h3>Cobro e infraestructura</h3><code>/admin/cobro</code></div>
+      <div class="roles"><span class="rol rol-super">Superadmin</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Calcula y controla la facturación mensual de YMRO-FLOUR a cada panadería. Por mes registra el costo real de Amplify y la base de datos (en pesos, o en dólares con tasa de cambio) y lo reparte en partes iguales entre las panaderías activas; suma el mantenimiento cuando corresponde y el cargo variable. Muestra facturado, recaudado, por cobrar e infraestructura del mes, y los cobros por panadería.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li>Elige el mes con las flechas.</li>
+          <li>Registra el <strong>costo real de Amplify del mes</strong> y pulsa <strong>Actualizar costo de infraestructura</strong>. Si lo tienes en dólares, usa los campos USD y tasa, y pulsa <strong>Usar</strong>.</li>
+          <li>Pulsa <strong>Generar cobros del mes</strong> (o <strong>Recalcular</strong> si cambió algo). Se crean los cobros de las panaderías activas.</li>
+          <li>Cuando una panadería pague, pulsa <strong>Registrar pago</strong>: estado pagado, fecha y nota opcional.</li>
+          <li>Revisa <strong>Cómo se compone el cobro</strong> y el consejo para recordar las reglas.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Cobrar de forma justa y transparente: costo real repartido, mantenimiento periódico y porcentaje de la utilidad.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Infraestructura repartida entre cuentas activas.</li>
+            <li>Mantenimiento de $250.000 cada 4 meses (meses 4, 8, 12…).</li>
+            <li>Cargo variable del 20 % de la utilidad positiva con tope de $200.000/mes.</li>
+            <li>Cobro manual con registro de pagos.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+</section>
+
+<!-- ===================== BLOQUE 7: MATRIZ ===================== -->
+<section class="bloque pagina-nueva">
+  <div class="bloque-cab">
+    <span class="bloque-num">7</span>
+    <div>
+      <h2>Matriz de cumplimiento de requisitos</h2>
+      <p>Cada necesidad acordada y el módulo que la resuelve.</p>
+    </div>
+  </div>
+  <p class="matriz-intro">La tabla resume los requisitos del sistema y muestra con qué módulo se cumple cada uno. Las fichas de las páginas anteriores explican el cómo.</p>
+  <table class="matriz">
+    <thead>
+      <tr><th>Requisito acordado</th><th>Módulo(s)</th><th>Cómo se cumple</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Una sola app web, una sola base PostgreSQL, unas 10 panaderías, sin microservicios</td><td>Toda la aplicación</td><td>Astro SSR con Express embebido en un solo proyecto y una base de datos PostgreSQL; cada panadería queda aislada por <code>cuenta_id</code>. El diseño admite N panaderías; la demo trae 2.</td></tr>
+      <tr><td>URL pública <code>/r/{cuenta_id}</code> para cada panadería</td><td>Clientes y QR · Página pública</td><td>Cada panadería tiene su código y su dirección pública, que se usa en el QR, en el enlace para copiar y en los mensajes de promoción.</td></tr>
+      <tr><td>El formulario público solo crea clientes y nunca lee datos privados</td><td>Página pública</td><td>El endpoint público solo expone el nombre de la panadería y acepta el alta de clientes con consentimiento de promociones; no muestra productos, precios ni pedidos.</td></tr>
+      <tr><td>Roles: superadmin, dueño y ayudante (sin costos, recetas ni financiero)</td><td>Ingreso · Equipo · Administración</td><td>El servidor valida el rol en cada ruta y el menú oculta lo que no corresponde. El ayudante no entra a costos, margen, utilidad, meta, cobro, promociones, equipo, auditoría ni ajustes.</td></tr>
+      <tr><td>Toda tabla de negocio filtrada por el <code>cuenta_id</code> de la sesión</td><td>Arquitectura de la app</td><td>La cuenta y el rol se derivan de la cookie de sesión, nunca del cuerpo ni de la URL; las llaves de negocio son compuestas <code>(cuenta_id, id)</code>.</td></tr>
+      <tr><td>Costos y márgenes</td><td>Costos y precios</td><td>Insumos con precio, recetas, gas y rendimiento; costo por unidad y margen en pesos y porcentaje calculados al vuelo.</td></tr>
+      <tr><td>Caja semanal + gastos + fiados + exportación</td><td>Caja</td><td>Ventas y gastos por semana, fiados con abonos y corte por rango de fechas que se descarga en CSV.</td></tr>
+      <tr><td>Clientes/QR con consentimiento y baja</td><td>Clientes y QR · Página pública · Baja</td><td>QR descargable, consentimiento obligatorio para recibir promociones y enlace personal de baja o reactivación.</td></tr>
+      <tr><td>Campañas de WhatsApp vía <code>wa.me</code> con confirmación “Ya envié”</td><td>Promociones de sobrantes</td><td>Un chat por cliente con enlace <code>wa.me</code> y texto listo; el envío se confirma a mano con “Ya envié”. No se usa la API de WhatsApp.</td></tr>
+      <tr><td>Pedidos para recoger</td><td>Pedidos para recoger</td><td>Cola con estados pendiente, listo, entregado y cancelado; se anotan en el mostrador, por llamada o WhatsApp y suman a la caja al entregarse. El QR solo registra clientes para promociones.</td></tr>
+      <tr><td>Clientes fijos B2B</td><td>Clientes fijos (B2B)</td><td>Planes recurrentes por días, hora y productos; las entregas de cada semana se generan solas y se cobran o se omiten.</td></tr>
+      <tr><td>Encargos</td><td>Encargos</td><td>Pedidos especiales con fecha y hora de entrega, abono inicial, saldo, costo estimado y estados.</td></tr>
+      <tr><td>Auditoría y turnos</td><td>Turnos y auditoría</td><td>Bitácora agrupada por día con quién hizo qué y cuándo, filtrable por tipo, fechas y texto.</td></tr>
+      <tr><td>Reporte de margen</td><td>Reporte de margen</td><td>Semáforo saludable, margen bajo, pérdida y sin receta; ranking de los productos que más dejan y alerta en Inicio.</td></tr>
+      <tr><td>Meta semanal</td><td>Meta semanal · Inicio</td><td>Meta de ventas o de utilidad disponible con barra de avance, sugerencia y resumen en Inicio.</td></tr>
+      <tr><td>Utilidad atribuible</td><td>Utilidad atribuible</td><td>Cinco rubros definidos: sobrantes, pedidos, clientes fijos, encargos y corrección de margen; cargo variable del 20 % con tope de $200.000.</td></tr>
+      <tr><td>Cobro manual</td><td>Mi cobro · Cobro e infraestructura</td><td>El administrador registra el costo real del mes, genera los cobros y marca los pagos; el dueño ve su factura y su historial.</td></tr>
+      <tr><td>Facturación: infraestructura repartida + mantenimiento de $250.000 cada 4 meses + cargo variable del 20 % con tope de $200.000/mes</td><td>Mi cobro · Cobro e infraestructura</td><td>El costo real de Amplify se reparte en partes iguales entre las panaderías activas; el mantenimiento se cobra en los meses 4, 8, 12…; el cargo variable es el 20 % de la utilidad positiva con tope mensual.</td></tr>
+      <tr><td>UI en español colombiano, móvil con barra inferior (Inicio, Caja, Pedidos, Clientes, Más) y menú lateral en escritorio</td><td>Toda la interfaz</td><td>Copy cercano y sin jerga, colores semánticos (verde ingresos, rojo gastos, azul utilidad), secciones plegables y navegación adaptada a celular y computador.</td></tr>
+      <tr><td>Fuera de alcance del MVP</td><td>—</td><td>No se incluye dominio propio, app nativa, API de WhatsApp, facturación DIAN, mapas ni pasarela de pagos en línea.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ===================== BLOQUE 8: CIERRE ===================== -->
+<section class="bloque pagina-nueva">
+  <div class="bloque-cab">
+    <span class="bloque-num">8</span>
+    <div>
+      <h2>Cómo probar la demo, glosario y alcance</h2>
+      <p>Datos de acceso de la demostración y palabras clave para leer la guía.</p>
+    </div>
+  </div>
+
+  <div class="cierre-grid">
+    <div class="caja">
+      <h3>Datos de la demostración</h3>
+      <p>La base local arranca con dos panaderías de ejemplo. La página pública de la primera es <code>/r/c_01H</code> y la de la segunda <code>/r/c_02H</code>.</p>
+      <table class="credenciales">
+        <thead><tr><th>Perfil</th><th>Correo</th><th>Contraseña</th></tr></thead>
+        <tbody>
+          <tr><td>Dueña · La Espiga (<code>c_01H</code>)</td><td>maria@laespiga.co</td><td>Panaderia2026!</td></tr>
+          <tr><td>Ayudante · La Espiga</td><td>ayudante@laespiga.co</td><td>Ayudante2026!</td></tr>
+          <tr><td>Dueño · El Trigal (<code>c_02H</code>)</td><td>carlos@eltrigal.co</td><td>Panaderia2026!</td></tr>
+          <tr><td>Superadmin YMRO-FLOUR</td><td>admin@ymroflour.co</td><td>Admin2026!</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:6px">En esta guía se usan los datos de ejemplo: fechas relativas al día de uso, clientes, productos y campañas ya cargados para que se pueda recorrer cada módulo sin empezar de cero.</p>
+    </div>
+
+    <div class="caja">
+      <h3>Glosario</h3>
+      <div class="glosario">
+        <div><b>Cuenta:</b> cada panadería. Su código aparece en el enlace público.</div>
+        <div><b>Fiado:</b> venta que el cliente paga después; admite abonos.</div>
+        <div><b>Encargo:</b> pedido especial con fecha y hora de entrega.</div>
+        <div><b>Cliente fijo (B2B):</b> negocio al que le entregas cada semana.</div>
+        <div><b>Sobrante:</b> producto del día que ofreces con precio especial.</div>
+        <div><b>Utilidad atribuible:</b> ganancia del mes que cuenta para el cargo variable.</div>
+        <div><b>Cargo variable:</b> 20 % de la utilidad positiva, con tope de $200.000/mes.</div>
+        <div><b>Margen:</b> lo que queda del precio después de insumos y gas, en pesos y %.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cierre-grid" style="grid-template-columns: 1fr 1fr; margin-top: 10px;">
+    <div class="caja">
+      <h3>Lo que queda fuera del MVP</h3>
+      <p>Estas necesidades no hacían parte del alcance acordado y la aplicación no las incluye por ahora:</p>
+      <ul class="fuera-lista">
+        <li>Dominio propio: se usa la dirección de Amplify.</li>
+        <li>Aplicación móvil nativa: se usa la web desde el navegador del celular.</li>
+        <li>API de WhatsApp: los mensajes se abren con <code>wa.me</code> y los envía la persona.</li>
+        <li>Facturación electrónica DIAN.</li>
+        <li>Mapas y pasarela de pagos en línea.</li>
+      </ul>
+    </div>
+    <div class="caja">
+      <h3>Para tener en cuenta</h3>
+      <p><strong>Los mensajes de WhatsApp son manuales.</strong> La app abre el chat con el texto y el enlace de baja listos; nada sale solo y cada envío se marca “Ya envié”.</p>
+      <p><strong>Los cortes de caja se descargan en CSV</strong>, listos para abrir en Excel u hojas de cálculo.</p>
+      <p><strong>Las fechas trabajan con la hora de Colombia</strong> (America/Bogota) y las semanas van de lunes a domingo.</p>
+      <p><strong>Tus datos están separados de los de las demás panaderías</strong>: ninguna otra cuenta puede verlos ni escribir en ellos.</p>
+    </div>
+  </div>
+
+  <p class="matriz-intro" style="margin-top:12px; text-align:center; color:#837b73;">
+    YMRO-FLOUR · Guía de módulos · Documento de la versión en pruebas locales · Diciembre de 2026
+  </p>
+</section>
+
+</body>
+</html>

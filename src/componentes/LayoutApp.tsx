@@ -18,12 +18,13 @@ import {
   UserCog,
   Users,
   Wallet,
-  Wheat,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { iniciales } from '../lib/formato';
 import { Hoja, PantallaCargando, cx } from './ui';
+import { LogoSimbolo } from './Logo';
+import { ControlesAccesibilidad } from './Accesibilidad';
 
 interface ItemNav {
   a: string;
@@ -37,20 +38,20 @@ interface ItemNav {
 
 const NAVEGACION: ItemNav[] = [
   { a: '/app', etiqueta: 'Inicio', icono: LayoutDashboard, fin: true, grupo: 'Día a día', descripcion: 'Resumen de tu panadería' },
-  { a: '/app/caja', etiqueta: 'Caja', icono: Wallet, grupo: 'Día a día', descripcion: 'Ventas, gastos y fiados de la semana' },
+  { a: '/app/caja', etiqueta: 'Caja', icono: Wallet, grupo: 'Día a día', descripcion: 'Ventas, gastos y fiados' },
   { a: '/app/pedidos', etiqueta: 'Pedidos', icono: ShoppingBag, grupo: 'Día a día', descripcion: 'Pedidos para recoger' },
-  { a: '/app/encargos', etiqueta: 'Encargos', icono: Cake, grupo: 'Día a día', descripcion: 'Tortas, roscones y pedidos especiales' },
-  { a: '/app/b2b', etiqueta: 'Clientes fijos', icono: Store, grupo: 'Día a día', descripcion: 'Entregas recurrentes (B2B)' },
-  { a: '/app/clientes', etiqueta: 'Clientes y QR', icono: Users, grupo: 'Día a día', descripcion: 'Clientes del barrio, QR y enlace público' },
+  { a: '/app/encargos', etiqueta: 'Encargos', icono: Cake, grupo: 'Día a día', descripcion: 'Tortas y pedidos especiales' },
+  { a: '/app/b2b', etiqueta: 'Clientes fijos', icono: Store, grupo: 'Día a día', descripcion: 'Entregas recurrentes' },
+  { a: '/app/clientes', etiqueta: 'Clientes y QR', icono: Users, grupo: 'Día a día', descripcion: 'Clientes del barrio y QR' },
   { a: '/app/promociones', etiqueta: 'Promociones', icono: Megaphone, soloDueno: true, grupo: 'Crecimiento', descripcion: 'Campañas de sobrantes por WhatsApp' },
   { a: '/app/costos', etiqueta: 'Costos y precios', icono: Calculator, soloDueno: true, grupo: 'Números', descripcion: 'Productos, recetas e insumos' },
-  { a: '/app/margen', etiqueta: 'Reporte de margen', icono: TrendingUp, soloDueno: true, grupo: 'Números', descripcion: 'Qué productos dejan más y cuáles vigilar' },
-  { a: '/app/utilidad', etiqueta: 'Utilidad atribuible', icono: PieChart, soloDueno: true, grupo: 'Números', descripcion: 'Lo que genera tu panadería cada mes' },
-  { a: '/app/meta', etiqueta: 'Meta semanal', icono: Target, soloDueno: true, grupo: 'Números', descripcion: 'Tu meta de ventas o de utilidad de caja' },
-  { a: '/app/cobro', etiqueta: 'Mi cobro', icono: Receipt, soloDueno: true, grupo: 'Panadería', descripcion: 'Tu factura mensual de YMRO-FLOUR' },
+  { a: '/app/margen', etiqueta: 'Reporte de margen', icono: TrendingUp, soloDueno: true, grupo: 'Números', descripcion: 'Margen de cada producto' },
+  { a: '/app/utilidad', etiqueta: 'Utilidad', icono: PieChart, soloDueno: true, grupo: 'Números', descripcion: 'Utilidad atribuible del mes' },
+  { a: '/app/meta', etiqueta: 'Meta semanal', icono: Target, soloDueno: true, grupo: 'Números', descripcion: 'Meta de ventas o de utilidad' },
+  { a: '/app/cobro', etiqueta: 'Mi cobro', icono: Receipt, soloDueno: true, grupo: 'Panadería', descripcion: 'Tu factura mensual' },
   { a: '/app/equipo', etiqueta: 'Equipo', icono: UserCog, soloDueno: true, grupo: 'Panadería', descripcion: 'Usuarios de tu panadería' },
-  { a: '/app/auditoria', etiqueta: 'Turnos y auditoría', icono: History, soloDueno: true, grupo: 'Panadería', descripcion: 'Quién hizo qué y cuándo' },
-  { a: '/app/ajustes', etiqueta: 'Ajustes', icono: Settings, soloDueno: true, grupo: 'Panadería', descripcion: 'Margen mínimo y límite de campañas' },
+  { a: '/app/auditoria', etiqueta: 'Auditoría', icono: History, soloDueno: true, grupo: 'Panadería', descripcion: 'Quién hizo qué y cuándo' },
+  { a: '/app/ajustes', etiqueta: 'Ajustes', icono: Settings, soloDueno: true, grupo: 'Panadería', descripcion: 'Margen mínimo y campañas' },
 ];
 
 const GRUPOS = ['Día a día', 'Crecimiento', 'Números', 'Panadería'];
@@ -65,9 +66,7 @@ function esActivo(item: ItemNav, pathname: string): boolean {
 function Marca({ chica }: { chica?: boolean }) {
   return (
     <Link to="/app" className={chica ? 'flex gap-8' : 'sidebar-marca'} style={chica ? { color: 'var(--tinta)', textDecoration: 'none' } : undefined}>
-      <span className="marca-icono" style={chica ? { width: 34, height: 34, borderRadius: 10 } : undefined}>
-        <Wheat size={chica ? 19 : 22} aria-hidden />
-      </span>
+      <LogoSimbolo size={chica ? 44 : 54} className="marca-logo" />
       <span className="marca-texto">
         <span className="marca-nombre" style={chica ? { color: 'var(--tinta)', fontSize: '1.02rem' } : undefined}>
           YMRO-FLOUR
@@ -138,6 +137,9 @@ export function LayoutApp() {
             );
           })}
         </nav>
+        <div className="sidebar-accesibilidad">
+          <ControlesAccesibilidad compacto />
+        </div>
         <div className="sidebar-pie">
           <span className="avatar">{iniciales(usuario.nombre)}</span>
           <div style={{ minWidth: 0, flex: 1 }}>
@@ -162,8 +164,8 @@ export function LayoutApp() {
           <Outlet />
         </Suspense>
 
-        <nav className="barra-inferior" aria-label="Navegación principal">
-          <nav>
+        <div className="barra-inferior">
+          <nav aria-label="Navegación principal">
             <NavLink to="/app" end className={({ isActive }) => cx('barra-item', isActive && 'activo')}>
               <LayoutDashboard size={21} aria-hidden />
               Inicio
@@ -185,14 +187,14 @@ export function LayoutApp() {
               Más
             </button>
           </nav>
-        </nav>
+        </div>
       </div>
 
       <Hoja
         abierto={masAbierto}
         onCerrar={() => setMasAbierto(false)}
         titulo="Más módulos"
-        subtitulo={esDueno ? 'Todo lo que necesitas para tu panadería.' : 'Lo que puedes usar como ayudante.'}
+        subtitulo={esDueno ? 'Todo lo de tu panadería, en un solo lugar.' : 'Estos son los módulos que puedes usar.'}
       >
         {GRUPOS.map((grupo) => {
           const delGrupo = itemsMas.filter((i) => i.grupo === grupo);
@@ -207,8 +209,8 @@ export function LayoutApp() {
                   <Link
                     key={item.a}
                     to={item.a}
-                    className="ficha-producto"
-                    style={activo ? { borderColor: 'var(--marca)', background: '#fdf3ea' } : undefined}
+                    className={cx('ficha-producto', activo && 'activa')}
+                    aria-current={activo ? 'page' : undefined}
                     onClick={() => setMasAbierto(false)}
                   >
                     <span className="icono-circulo">
@@ -226,6 +228,10 @@ export function LayoutApp() {
             </div>
           );
         })}
+        <div className="hoja-accesibilidad">
+          <span className="etiqueta-seccion">Accesibilidad</span>
+          <ControlesAccesibilidad compacto />
+        </div>
         <button type="button" className="btn btn-secundario btn-bloque" onClick={salir}>
           <LogOut size={17} aria-hidden /> Cerrar sesión
         </button>

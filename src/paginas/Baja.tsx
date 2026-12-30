@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { BellOff, CheckCircle2, Wheat, XCircle } from 'lucide-react';
+import { BellOff, CheckCircle2, XCircle } from 'lucide-react';
 import { api, ApiError, mensajeError } from '../lib/api';
 import { useTitulo } from '../lib/hooks';
 import { Alerta, Boton, Cargando } from '../componentes/ui';
+import { LogoSimbolo } from '../componentes/Logo';
 
 interface DatosBaja {
   panaderia: string;
@@ -43,9 +44,7 @@ export function PaginaBaja() {
   return (
     <div className="baja-envoltura">
       <Link to="/" className="flex gap-8" style={{ textDecoration: 'none', marginBottom: 6 }}>
-        <span className="marca-icono" style={{ width: 36, height: 36, borderRadius: 11 }}>
-          <Wheat size={20} aria-hidden />
-        </span>
+        <LogoSimbolo size={54} className="marca-logo" />
         <span className="marca-texto">
           <span className="marca-nombre" style={{ fontSize: '1.05rem' }}>
             YMRO-FLOUR

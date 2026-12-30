@@ -11,13 +11,28 @@ export const prerender = false;
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#FAF4EA" />
+    <meta name="theme-color" content="#f6f5f1" />
     <meta
       name="description"
       content="YMRO-FLOUR: la app de tu panadería para caja, pedidos, encargos, clientes del barrio, promociones de sobrantes y costos."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>YMRO-FLOUR · Tu panadería al día</title>
+    <script is:inline>
+      // Aplica el tema y el zoom guardados antes de pintar, para evitar parpadeos.
+      (function () {
+        try {
+          var raiz = document.documentElement;
+          if (localStorage.getItem('ymro_tema') === 'oscuro') {
+            raiz.dataset.tema = 'oscuro';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#15110e');
+          }
+          var zoom = Number(localStorage.getItem('ymro_zoom'));
+          if (zoom >= 0.9 && zoom <= 1.5) raiz.style.setProperty('--escala', String(zoom));
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"><PuntoMontaje client:only="react" /></div>

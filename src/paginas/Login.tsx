@@ -1,29 +1,31 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff, Megaphone, ShoppingBag, Wallet, Wheat } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useAuth, type Usuario } from '../lib/auth';
-import { mensajeError } from '../lib/api';
+import { ApiError, mensajeError } from '../lib/api';
 import { useTitulo } from '../lib/hooks';
 import { Alerta, Boton, Campo, PantallaCargando } from '../componentes/ui';
+import { LogoSimbolo } from '../componentes/Logo';
+import { ControlesAccesibilidad } from '../componentes/Accesibilidad';
 
-interface Demo {
-  quien: string;
-  rol: string;
-  email: string;
-  password: string;
-}
-
-const DEMOS: Demo[] = [
-  { quien: 'Panadería La Espiga', rol: 'Dueña · María', email: 'maria@laespiga.co', password: 'Panaderia2026!' },
-  { quien: 'Panadería La Espiga', rol: 'Ayudante · Juan', email: 'ayudante@laespiga.co', password: 'Ayudante2026!' },
-  { quien: 'Panadería El Trigal', rol: 'Dueño · Carlos', email: 'carlos@eltrigal.co', password: 'Panaderia2026!' },
-  { quien: 'YMRO-FLOUR', rol: 'Superadmin', email: 'admin@ymroflour.co', password: 'Admin2026!' },
-];
+const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function destinoPara(usuario: Usuario, desde: unknown): string {
   const base = usuario.rol === 'superadmin' ? '/admin' : '/app';
   if (typeof desde === 'string' && (desde === base || desde.startsWith(`${base}/`))) return desde;
   return base;
+}
+
+function mensajeDeError(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.codigo === 'SIN_CONEXION' || err.status === 0) {
+      return 'No pudimos conectarnos. Revisa tu conexión e inténtalo de nuevo.';
+    }
+    if (err.status === 401 || err.codigo === 'CREDENCIALES_INVALIDAS') {
+      return 'El correo o la contraseña no son correctos. Revísalos e inténtalo de nuevo.';
+    }
+  }
+  return mensajeError(err);
 }
 
 export function PaginaLogin() {
@@ -36,8 +38,12 @@ export function PaginaLogin() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [verPassword, setVerPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorCorreo, setErrorCorreo] = useState<string | null>(null);
+  const [errorPassword, setErrorPassword] = useState<string | null>(null);
+  const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const refCorreo = useRef<HTMLInputElement>(null);
+  const refPassword = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!cargando && usuario) {
@@ -50,143 +56,127 @@ export function PaginaLogin() {
 
   const entrar = async (e: FormEvent) => {
     e.preventDefault();
-    setError(null);
-    if (!email.trim() || !password) {
-      setError('Escribe tu correo y tu contraseña.');
+    setErrorGeneral(null);
+    setErrorCorreo(null);
+    setErrorPassword(null);
+
+    const correo = email.trim();
+    let correoInvalido = false;
+    let passwordInvalida = false;
+
+    if (!correo) {
+      setErrorCorreo('Escribe tu correo para continuar.');
+      correoInvalido = true;
+    } else if (!CORREO_VALIDO.test(correo)) {
+      setErrorCorreo('Escribe un correo válido, por ejemplo nombre@correo.com.');
+      correoInvalido = true;
+    }
+    if (!password) {
+      setErrorPassword('Escribe tu contraseña para continuar.');
+      passwordInvalida = true;
+    }
+
+    if (correoInvalido || passwordInvalida) {
+      if (correoInvalido) refCorreo.current?.focus();
+      else refPassword.current?.focus();
       return;
     }
+
     setEnviando(true);
     try {
-      await iniciarSesion(email, password);
+      await iniciarSesion(correo, password);
     } catch (err) {
-      setError(mensajeError(err));
+      setErrorGeneral(mensajeDeError(err));
+      refCorreo.current?.focus();
     } finally {
       setEnviando(false);
     }
   };
 
   return (
-    <div className="login-envoltura">
-      <section className="login-lado">
-        <div className="login-marca">
-          <span className="marca-icono">
-            <Wheat size={24} aria-hidden />
-          </span>
-          <span className="marca-texto">
-            <span className="marca-nombre" style={{ fontSize: '1.28rem' }}>
-              YMRO-FLOUR
+    <main className="login-envoltura">
+      <div className="login-superior">
+        <ControlesAccesibilidad />
+      </div>
+
+      <section className="login-caja" aria-labelledby="login-titulo">
+        <div className="login-panel" aria-hidden="true">
+          <div className="login-panel-agua">
+            <LogoSimbolo size={390} />
+          </div>
+          <div className="login-marca">
+            <span className="login-sello">
+              <LogoSimbolo size={86} />
             </span>
-            <span className="marca-sub">Tu panadería al día</span>
-          </span>
-        </div>
-
-        <div className="login-hero">
-          <h1>Tu panadería al día, sin cuadernos ni enredos.</h1>
-          <p>
-            Ventas, gastos, pedidos, encargos, clientes del barrio y promociones de sobrantes en un solo lugar. Simple,
-            claro y pensado para el mostrador.
-          </p>
-          <div className="login-beneficios">
-            <div className="login-beneficio">
-              <span className="ico">
-                <Wallet size={18} aria-hidden />
-              </span>
-              <span>Mira cuánto tienes disponible esta semana, al instante.</span>
-            </div>
-            <div className="login-beneficio">
-              <span className="ico">
-                <ShoppingBag size={18} aria-hidden />
-              </span>
-              <span>Recibe pedidos para recoger, encargos y entregas fijas sin perder ninguno.</span>
-            </div>
-            <div className="login-beneficio">
-              <span className="ico">
-                <Megaphone size={18} aria-hidden />
-              </span>
-              <span>Vende lo que sobra con promociones por WhatsApp y cuidando el consentimiento.</span>
-            </div>
+            <span className="login-marca-nombre">YMRO-FLOUR</span>
           </div>
         </div>
 
-        <p className="login-lado-pie">Hecho con cariño para las panaderías de barrio de Colombia.</p>
-      </section>
-
-      <section className="login-form-lado">
-        <div className="login-caja">
-          <div>
-            <span className="etiqueta-seccion">Bienvenido</span>
-            <h2 className="mt-4">Entra a tu panadería</h2>
-            <p className="texto-2 mt-8" style={{ fontSize: '0.94rem' }}>
-              Escribe tu correo y tu contraseña para ver la caja, los pedidos y todo lo de tu negocio.
-            </p>
+        <div className="login-formulario">
+          <div className="columna gap-6">
+            <h1 id="login-titulo">Entra a tu panadería</h1>
+            <p className="login-sub">Escribe tu correo y tu contraseña.</p>
           </div>
 
-          <form className="columna gap-16" onSubmit={entrar} noValidate>
-            {error && <Alerta tipo="error">{error}</Alerta>}
-            <Campo etiqueta="Correo electrónico" requerido htmlFor="email">
+          <form className="columna gap-16" onSubmit={entrar} noValidate aria-busy={enviando}>
+            {errorGeneral && <Alerta tipo="error">{errorGeneral}</Alerta>}
+
+            <Campo etiqueta="Correo electrónico" requerido htmlFor="email" error={errorCorreo}>
               <input
+                ref={refCorreo}
                 id="email"
+                name="email"
                 className="control"
                 type="email"
                 inputMode="email"
                 autoComplete="username"
                 placeholder="tucorreo@ejemplo.com"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (errorCorreo) setErrorCorreo(null);
+                  if (errorGeneral) setErrorGeneral(null);
+                }}
                 autoFocus
               />
             </Campo>
-            <Campo etiqueta="Contraseña" requerido htmlFor="password">
+
+            <Campo etiqueta="Contraseña" requerido htmlFor="password" error={errorPassword}>
               <div className="input-password">
                 <input
+                  ref={refPassword}
                   id="password"
+                  name="password"
                   className="control"
                   type={verPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   placeholder="Tu contraseña"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (errorPassword) setErrorPassword(null);
+                    if (errorGeneral) setErrorGeneral(null);
+                  }}
+                  aria-invalid={errorPassword ? true : undefined}
+                  aria-describedby={errorPassword ? 'password-error' : undefined}
                 />
                 <button
                   type="button"
                   onClick={() => setVerPassword((v) => !v)}
                   aria-label={verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  aria-pressed={verPassword}
                 >
-                  {verPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  {verPassword ? <EyeOff size={19} /> : <Eye size={19} />}
                 </button>
               </div>
             </Campo>
+
             <Boton type="submit" variante="primario" tamano="lg" bloque cargando={enviando} iconoDerecha={ArrowRight}>
-              Entrar
+              {enviando ? 'Entrando…' : 'Entrar'}
             </Boton>
           </form>
-
-          <div className="login-demo">
-            <div className="login-demo-titulo">Accesos de demostración · toca uno para completar</div>
-            <div className="login-demo-grid">
-              {DEMOS.map((d) => (
-                <button
-                  key={d.email}
-                  type="button"
-                  className="login-demo-btn"
-                  onClick={() => {
-                    setEmail(d.email);
-                    setPassword(d.password);
-                    setError(null);
-                  }}
-                >
-                  <strong>{d.rol}</strong>
-                  <span>{d.quien}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <p className="mas-pequeno texto-3 centro">
-            ¿Tu panadería es nueva? Pídele al administrador de YMRO-FLOUR que te cree la cuenta.
-          </p>
         </div>
       </section>
-    </div>
+    </main>
   );
 }

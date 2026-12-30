@@ -25,6 +25,7 @@ import {
   Cargando,
   ErrorCaja,
   Kpi,
+  Plegable,
   Segmentado,
   cx,
 } from '../../componentes/ui';
@@ -131,8 +132,7 @@ export function PaginaMargen() {
           <span className="etiqueta-seccion">Números</span>
           <h1>Reporte de margen</h1>
           <p className="cabecera-pagina-sub">
-            Mira de un vistazo qué productos te dejan más plata y cuáles necesitan revisión. Primero aparecen los que
-            están en pérdida, con margen bajo o sin receta.
+            Qué productos te dejan más y cuáles necesitan revisión.
           </p>
         </div>
         <div className="cabecera-pagina-acciones">
@@ -214,8 +214,7 @@ export function PaginaMargen() {
                     <TrendingUp size={19} aria-hidden /> Márgenes por producto
                   </h3>
                   <p className="mas-pequeno texto-2" style={{ marginTop: 4 }}>
-                    Margen = (precio de venta − costo por unidad) ÷ precio de venta. Tu mínimo es{' '}
-                    <strong>{porcentaje(minimo)}</strong>.
+                    (Precio − costo) ÷ precio. Tu mínimo es <strong>{porcentaje(minimo)}</strong>.
                   </p>
                 </div>
               </div>
@@ -346,6 +345,7 @@ export function PaginaMargen() {
                         valor={p.margen_pesos}
                         total={maximoMargen}
                         formato={(n) => pesos(n)}
+                        tono="azul"
                       />
                     ))}
                   </div>
@@ -355,35 +355,34 @@ export function PaginaMargen() {
                 </div>
               </div>
 
-              <div className="tarjeta">
-                <div className="tarjeta-cabecera">
-                  <h3>
-                    <AlertTriangle size={19} aria-hidden /> ¿Qué significa cada estado?
-                  </h3>
-                </div>
+              <Plegable
+                titulo="¿Qué significa cada estado?"
+                resumen="Saludable, margen bajo, pérdida y sin receta"
+                icono={AlertTriangle}
+              >
                 <ul className="lista-chequeo">
                   <li>
                     <Badge tipo="ok">Margen saludable</Badge> Ganas y tu margen está en {porcentaje(minimo)} o más.
                   </li>
                   <li>
-                    <Badge tipo="aviso">Margen bajo</Badge> Ganas, pero menos del mínimo que definiste. Revisa si te
-                    conviene subir el precio.
+                    <Badge tipo="aviso">Margen bajo</Badge> Ganas, pero menos del mínimo. Revisa si conviene subir el
+                    precio.
                   </li>
                   <li>
-                    <Badge tipo="alerta">Se vende con pérdida</Badge> El precio no alcanza a cubrir insumos y gas.
+                    <Badge tipo="alerta">Se vende con pérdida</Badge> El precio no cubre insumos y gas.
                   </li>
                   <li>
                     <Badge tipo="neutro">Sin receta</Badge> No tiene insumos registrados; el costo solo incluye el gas.
                   </li>
                 </ul>
-                <div className="tarjeta-pie">
+                <p className="mas-pequeno texto-2">
                   Puedes cambiar el margen mínimo en{' '}
                   <Link to="/app/ajustes" className="enlace-boton">
                     Ajustes
                   </Link>
                   .
-                </div>
-              </div>
+                </p>
+              </Plegable>
             </div>
           </section>
         </>

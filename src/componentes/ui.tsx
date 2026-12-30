@@ -1,7 +1,10 @@
 import {
+  cloneElement,
+  isValidElement,
   useEffect,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
+  type ReactElement,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -9,6 +12,7 @@ import { QRCodeCanvas } from 'qrcode.react';
 import {
   AlertTriangle,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -138,14 +142,30 @@ interface PropsCampo {
 }
 
 export function Campo({ etiqueta, requerido, ayuda, error, children, htmlFor }: PropsCampo) {
+  const idError = error && htmlFor ? `${htmlFor}-error` : undefined;
+  let control = children;
+  if (error && htmlFor && isValidElement(children) && typeof children.type === 'string') {
+    const props = children.props as { 'aria-describedby'?: string };
+    const descrito = Array.from(
+      new Set(`${props['aria-describedby'] ?? ''} ${idError ?? ''}`.split(/\s+/).filter(Boolean)),
+    ).join(' ');
+    control = cloneElement(children as ReactElement<Record<string, unknown>>, {
+      'aria-invalid': true,
+      'aria-describedby': descrito || undefined,
+    });
+  }
   return (
     <div className="campo">
       <label className="campo-etiqueta" htmlFor={htmlFor}>
         {etiqueta} {requerido && <span className="req">*</span>}
       </label>
-      {children}
+      {control}
       {ayuda && !error && <span className="campo-ayuda">{ayuda}</span>}
-      {error && <span className="campo-error">{error}</span>}
+      {error && (
+        <span className="campo-error" id={idError} role="alert">
+          {error}
+        </span>
+      )}
     </div>
   );
 }
@@ -423,7 +443,7 @@ export function CajaQR({
         size={mini ? 128 : 220}
         marginSize={1}
         level="M"
-        fgColor="#2a1b12"
+        fgColor="#211c18"
         bgColor="#ffffff"
       />
       {!mini && (
@@ -451,7 +471,7 @@ export function CajaQR({
             </div>
           )}
           <span className="mas-pequeno texto-3" style={{ textAlign: 'center' }}>
-            Imprímelo y pégalo en el mostrador
+            Pégalo en el mostrador
           </span>
         </>
       )}
@@ -466,18 +486,38 @@ export function Kpi({
   pie,
   tono,
   icono: Icono,
+  insignia,
 }: {
   etiqueta: string;
   valor: ReactNode;
   pie?: ReactNode;
-  tono?: 'verde' | 'rojo' | 'marca';
+  tono?: 'verde' | 'rojo' | 'azul' | 'marca';
   icono?: LucideIcon;
+  /** Sello circular grande a la derecha para reforzar un estado (alerta o logro). */
+  insignia?: { icono: LucideIcon; tono: 'ok' | 'alerta' };
 }) {
+  const Insignia = insignia?.icono;
   return (
-    <div className={cx('kpi', tono === 'verde' && 'kpi-verde', tono === 'rojo' && 'kpi-rojo', tono === 'marca' && 'kpi-marca')}>
-      <div className="kpi-etiqueta">
-        {Icono && <Icono size={14} aria-hidden />}
-        {etiqueta}
+    <div
+      className={cx(
+        'kpi',
+        tono === 'verde' && 'kpi-verde',
+        tono === 'rojo' && 'kpi-rojo',
+        tono === 'azul' && 'kpi-azul',
+        tono === 'marca' && 'kpi-marca',
+        insignia && `kpi-con-insignia`,
+      )}
+    >
+      <div className="kpi-cabeza">
+        <div className="kpi-etiqueta">
+          {Icono && <Icono size={15} aria-hidden />}
+          {etiqueta}
+        </div>
+        {insignia && Insignia && (
+          <span className={cx('kpi-insignia', `kpi-insignia-${insignia.tono}`)} aria-hidden>
+            <Insignia size={19} strokeWidth={2.45} />
+          </span>
+        )}
       </div>
       <div className="kpi-valor cifra">{valor}</div>
       {pie && <div className="kpi-pie">{pie}</div>}
@@ -488,27 +528,83 @@ export function Kpi({
 export function BarraProgreso({
   valor,
   verde,
+  rojo,
+  azul,
   claro,
+  etiqueta,
 }: {
   /** Porcentaje 0–100. */
   valor: number;
   verde?: boolean;
+  rojo?: boolean;
+  azul?: boolean;
   claro?: boolean;
+  /** Nombre accesible de la barra. */
+  etiqueta?: string;
 }) {
   const ancho = Math.max(0, Math.min(100, valor));
   return (
-    <div className={cx('progreso', verde && 'progreso-verde', claro && 'progreso-claro')} role="progressbar" aria-valuenow={Math.round(ancho)} aria-valuemin={0} aria-valuemax={100}>
+    <div
+      className={cx(
+        'progreso',
+        verde && 'progreso-verde',
+        rojo && 'progreso-rojo',
+        azul && 'progreso-azul',
+        claro && 'progreso-claro',
+      )}
+      role="progressbar"
+      aria-label={etiqueta}
+      aria-valuenow={Math.round(ancho)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
       <span style={{ width: `${ancho}%` }} />
     </div>
   );
 }
 
-export function Truco({ children }: { children: ReactNode }) {
+/** Sección plegable para mostrar información secundaria sin saturar la pantalla. */
+export function Plegable({
+  titulo,
+  resumen,
+  icono: Icono,
+  children,
+  abierto,
+  className,
+}: {
+  titulo: string;
+  resumen?: string;
+  icono: LucideIcon;
+  children: ReactNode;
+  abierto?: boolean;
+  className?: string;
+}) {
   return (
-    <div className="alerta alerta-info" style={{ background: 'var(--superficie-2)', borderColor: 'var(--borde)', color: 'var(--tinta-2)' }}>
-      <Lightbulb size={18} aria-hidden style={{ color: 'var(--dorado)' }} />
-      <div className="crecer">{children}</div>
-    </div>
+    <details className={cx('plegable', className)} open={abierto}>
+      <summary>
+        <span className="plegable-icono">
+          <Icono size={19} aria-hidden />
+        </span>
+        <span className="plegable-texto">
+          <span className="plegable-titulo">{titulo}</span>
+          {resumen && <span className="plegable-resumen">{resumen}</span>}
+        </span>
+        <ChevronDown size={19} className="plegable-flecha" aria-hidden />
+      </summary>
+      <div className="plegable-cuerpo">{children}</div>
+    </details>
+  );
+}
+
+/** Consejo breve y plegable: no compite con la tarea principal. */
+export function Truco({ children, titulo = 'Consejo' }: { children: ReactNode; titulo?: string }) {
+  return (
+    <details className="truco">
+      <summary>
+        <Lightbulb size={17} aria-hidden /> {titulo}
+      </summary>
+      <div className="truco-cuerpo">{children}</div>
+    </details>
   );
 }
 
