@@ -175,8 +175,8 @@ export function PaginaInicio() {
         </div>
       </section>
 
-      {/* ===== Gráfica + meta ===== */}
-      <section className="grid grid-13">
+      {/* ===== Gráfica + meta (la meta solo la ve el dueño) ===== */}
+      <section className={esDueno ? 'grid grid-13' : undefined}>
         <div className="tarjeta">
           <div className="tarjeta-cabecera">
             <h3>
@@ -189,31 +189,24 @@ export function PaginaInicio() {
           )}
         </div>
 
-        {esDueno && data.meta ? (
-          <TarjetaMeta meta={data.meta} />
-        ) : (
-          <div className="tarjeta">
-            <div className="tarjeta-cabecera">
-              <h3>
-                <Target size={19} aria-hidden /> Meta de la semana
-              </h3>
-            </div>
-            {esDueno ? (
-              <>
-                <p className="texto-2" style={{ fontSize: '0.92rem' }}>
-                  Aún no tienes meta para esta semana.
-                </p>
-                <Link to="/app/meta" className="btn btn-secundario btn-sm mt-12">
-                  Definir meta <ArrowRight size={15} aria-hidden />
-                </Link>
-              </>
-            ) : (
+        {esDueno &&
+          (data.meta ? (
+            <TarjetaMeta meta={data.meta} />
+          ) : (
+            <div className="tarjeta">
+              <div className="tarjeta-cabecera">
+                <h3>
+                  <Target size={19} aria-hidden /> Meta de la semana
+                </h3>
+              </div>
               <p className="texto-2" style={{ fontSize: '0.92rem' }}>
-                La meta semanal la define el dueño de la panadería.
+                Aún no tienes meta para esta semana.
               </p>
-            )}
-          </div>
-        )}
+              <Link to="/app/meta" className="btn btn-secundario btn-sm mt-12">
+                Definir meta <ArrowRight size={15} aria-hidden />
+              </Link>
+            </div>
+          ))}
       </section>
 
       {/* ===== Pedidos y encargos ===== */}

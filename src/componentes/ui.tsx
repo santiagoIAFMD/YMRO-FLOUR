@@ -401,24 +401,26 @@ export function NavegadorSemana({
   const otroAnio = inicio.slice(0, 4) !== hoyBogota().slice(0, 4);
   return (
     <div className="navegador-periodo">
-      <button type="button" className="nav-btn" onClick={() => onCambiar(sumarDias(inicio, -7))} aria-label="Semana anterior">
-        <ChevronLeft size={18} />
-      </button>
-      <span className="nav-texto">
-        {fechaCorta(inicio, otroAnio)} – {fechaCorta(fin, otroAnio)}
-      </span>
-      <button
-        type="button"
-        className="nav-btn"
-        onClick={() => onCambiar(sumarDias(inicio, 7))}
-        aria-label="Semana siguiente"
-        disabled={Boolean(sinFuturo && inicio >= inicioActual)}
-      >
-        <ChevronRight size={18} />
-      </button>
+      <div className="navegador-fila">
+        <button type="button" className="nav-btn" onClick={() => onCambiar(sumarDias(inicio, -7))} aria-label="Semana anterior">
+          <ChevronLeft size={18} />
+        </button>
+        <span className="nav-texto">
+          {fechaCorta(inicio, otroAnio)} – {fechaCorta(fin, otroAnio)}
+        </span>
+        <button
+          type="button"
+          className="nav-btn"
+          onClick={() => onCambiar(sumarDias(inicio, 7))}
+          aria-label="Semana siguiente"
+          disabled={Boolean(sinFuturo && inicio >= inicioActual)}
+        >
+          <ChevronRight size={18} />
+        </button>
+      </div>
       {inicio !== inicioActual && (
         <button type="button" className="nav-hoy" onClick={() => onCambiar(inicioActual)}>
-          Semana actual
+          Ir a la semana actual
         </button>
       )}
     </div>
@@ -439,24 +441,26 @@ export function NavegadorPeriodo({
   const actual = periodoActual();
   return (
     <div className="navegador-periodo">
-      <button type="button" className="nav-btn" onClick={() => onCambiar(desplazarPeriodo(periodo, -1))} aria-label="Mes anterior">
-        <ChevronLeft size={18} />
-      </button>
-      <span className="nav-texto nav-texto-mes" style={{ padding: '0 12px' }}>
-        {nombreMes(periodo)}
-      </span>
-      <button
-        type="button"
-        className="nav-btn"
-        onClick={() => onCambiar(desplazarPeriodo(periodo, 1))}
-        aria-label="Mes siguiente"
-        disabled={Boolean(sinFuturo && periodo >= actual)}
-      >
-        <ChevronRight size={18} />
-      </button>
+      <div className="navegador-fila">
+        <button type="button" className="nav-btn" onClick={() => onCambiar(desplazarPeriodo(periodo, -1))} aria-label="Mes anterior">
+          <ChevronLeft size={18} />
+        </button>
+        <span className="nav-texto nav-texto-mes" style={{ padding: '0 12px' }}>
+          {nombreMes(periodo)}
+        </span>
+        <button
+          type="button"
+          className="nav-btn"
+          onClick={() => onCambiar(desplazarPeriodo(periodo, 1))}
+          aria-label="Mes siguiente"
+          disabled={Boolean(sinFuturo && periodo >= actual)}
+        >
+          <ChevronRight size={18} />
+        </button>
+      </div>
       {periodo !== actual && (
         <button type="button" className="nav-hoy" onClick={() => onCambiar(actual)}>
-          Mes actual
+          Ir al mes actual
         </button>
       )}
     </div>

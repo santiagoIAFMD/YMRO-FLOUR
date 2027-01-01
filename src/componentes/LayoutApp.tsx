@@ -170,23 +170,23 @@ export function LayoutApp() {
           <nav aria-label="Navegación principal">
             <NavLink to="/app" end className={({ isActive }) => cx('barra-item', isActive && 'activo')}>
               <LayoutDashboard size={21} aria-hidden />
-              Inicio
+              <span className="barra-etiqueta">Inicio</span>
             </NavLink>
             <NavLink to="/app/caja" className={({ isActive }) => cx('barra-item', isActive && 'activo')}>
               <Wallet size={21} aria-hidden />
-              Caja
+              <span className="barra-etiqueta">Caja</span>
             </NavLink>
             <NavLink to="/app/pedidos" className={({ isActive }) => cx('barra-item', isActive && 'activo')}>
               <ShoppingBag size={21} aria-hidden />
-              Pedidos
+              <span className="barra-etiqueta">Pedidos</span>
             </NavLink>
             <NavLink to="/app/clientes" className={({ isActive }) => cx('barra-item', isActive && 'activo')}>
               <Users size={21} aria-hidden />
-              Clientes
+              <span className="barra-etiqueta">Clientes</span>
             </NavLink>
             <button type="button" className={cx('barra-item', !enMovilPrincipal && 'activo')} onClick={() => setMasAbierto(true)}>
               <MoreHorizontal size={21} aria-hidden />
-              Más
+              <span className="barra-etiqueta">Más</span>
             </button>
           </nav>
         </div>

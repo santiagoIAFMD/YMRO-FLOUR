@@ -100,7 +100,7 @@ export function PaginaPedidosPublica() {
 
   return (
     <div className="publico-envoltura">
-      <header className="publico-heroe">
+      <header className="publico-heroe publico-heroe-pedidos">
         <div className="publico-heroe-interior">
           <div className="publico-marca">
             <LogoSimbolo size={28} /> YMRO-FLOUR · Panadería de barrio
@@ -114,7 +114,7 @@ export function PaginaPedidosPublica() {
         </div>
       </header>
 
-      <main className="publico-contenido">
+      <main className="publico-contenido publico-contenido-pedidos">
         {!data.pedidos_remotos_activo || !data.whatsapp_pedidos ? (
           <div className="tarjeta">
             <div className="vacio">
@@ -401,7 +401,9 @@ function ContenidoPedidos({
               <h3>
                 <ShoppingBag size={19} aria-hidden /> Tu pedido
               </h3>
-              <Badge tipo="marca">{unidades} unidad(es)</Badge>
+              <Badge tipo="marca">
+                {unidades} {unidades === 1 ? 'unidad' : 'unidades'}
+              </Badge>
             </div>
             <div className="publico-lineas">
               {lineas.map((l) => (
@@ -622,7 +624,8 @@ function ContenidoPedidos({
           <div>
             <div className="total">{pesos(total)}</div>
             <div className="detalle">
-              {unidades} unidad(es) · {lineas.length} producto(s)
+              {unidades} {unidades === 1 ? 'unidad' : 'unidades'} · {lineas.length}{' '}
+              {lineas.length === 1 ? 'producto' : 'productos'}
             </div>
           </div>
           <Boton variante="primario" icono={ShoppingBag} onClick={irADatos}>

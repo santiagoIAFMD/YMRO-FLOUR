@@ -34,7 +34,7 @@ export function LayoutAdmin() {
               <Receipt size={17} aria-hidden /> Cobro
             </NavLink>
           </nav>
-          <div className="flex gap-8" style={{ marginLeft: 'auto', alignItems: 'center' }}>
+          <div className="flex gap-8 admin-controles">
             <ControlesAccesibilidad compacto className="admin-accesibilidad" />
             <span className="mas-pequeno admin-usuario truncar">{usuario?.nombre}</span>
             <button type="button" className="admin-salir" onClick={salir} title="Cerrar sesión" aria-label="Cerrar sesión">

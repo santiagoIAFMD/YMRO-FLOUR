@@ -171,7 +171,7 @@ async function crearGastoSeed(
   datos: {
     fecha: string;
     hora: string;
-    categoria: 'insumos' | 'gas' | 'arriendo' | 'sueldos' | 'otros';
+    categoria: 'insumos' | 'servicios' | 'arriendo' | 'sueldos' | 'otros';
     descripcion: string;
     monto: number;
     medio: 'efectivo' | 'nequi' | 'daviplata' | 'transferencia';
@@ -834,7 +834,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
   await crearGastoSeed(tx, actHelper, {
     fecha: hoy,
     hora: '08:05',
-    categoria: 'gas',
+    categoria: 'servicios',
     descripcion: 'Recarga de gas para el horno',
     monto: 9000,
     medio: 'efectivo',
@@ -863,7 +863,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
   await crearGastoSeed(tx, actOwner, {
     fecha: sumarDias(lunes, -5),
     hora: '09:00',
-    categoria: 'gas',
+    categoria: 'servicios',
     descripcion: 'Gas de la semana anterior',
     monto: 12000,
     medio: 'efectivo',

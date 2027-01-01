@@ -282,10 +282,10 @@
           <li>Si vendes con productos, escribe en el buscador de arriba (por ejemplo <em>alm</em> sugiere Almojábana), toca una sugerencia o ajusta la cantidad con <strong>−</strong> / <strong>+</strong> o escribiendo el número directamente. La <strong>X</strong> roja borra todo el texto de la búsqueda.</li>
           <li>Si quieres varias ventas seguidas sin cerrar la ventana, marca <strong>Dejar abierta para varias ventas</strong>; la preferencia queda guardada para la próxima vez.</li>
           <li>Pulsa <strong>Confirmar</strong>: se abre <strong>Cobrar venta</strong> con el resumen. Elige el medio de pago (Efectivo, Nequi, Daviplata o Transferencia), escribe opcionalmente el <strong>monto recibido</strong> para calcular el <strong>cambio</strong>, revisa la fecha (solo puede ser hoy) y agrega una nota si hace falta; pulsa <strong>Registrar venta</strong>.</li>
-          <li><strong>Registrar gasto</strong>: categoría (Insumos, Gas, Arriendo, Sueldos u Otros), descripción, monto, medio y fecha; guarda.</li>
+          <li><strong>Registrar gasto</strong>: categoría (Insumos, Servicios, Arriendo, Sueldos u Otros), descripción, monto, medio y fecha; guarda. Servicios incluye energía, gas y agua.</li>
           <li><strong>Registrar fiado</strong>: cliente, WhatsApp, monto y, si abonó algo, cuánto y con qué medio.</li>
           <li>En <strong>Fiados por cobrar</strong>, pulsa <strong>Abonar</strong> en un fiado para anotar el pago recibido.</li>
-          <li><strong>Corte de caja</strong>: elige desde y hasta, revisa el resumen y pulsa <strong>Descargar CSV</strong>.</li>
+          <li><strong>Corte de caja</strong>: elige desde y hasta, revisa el resumen y pulsa <strong>Descargar corte</strong>. Se abre en Excel con el resumen, los movimientos y los fiados.</li>
           <li>Usa las flechas de la semana para revisar semanas anteriores.</li>
         </ol>
       </div>
@@ -962,7 +962,7 @@
       <tr><td>Roles: superadmin, dueño y ayudante (sin costos, recetas ni financiero)</td><td>Ingreso · Equipo · Administración</td><td>El servidor valida el rol en cada ruta y el menú oculta lo que no corresponde. El ayudante no entra a costos, margen, estadísticas, utilidad, meta, cobro, promociones, equipo, auditoría ni ajustes.</td></tr>
       <tr><td>Toda tabla de negocio filtrada por el <code>cuenta_id</code> de la sesión</td><td>Arquitectura de la app</td><td>La cuenta y el rol se derivan de la cookie de sesión, nunca del cuerpo ni de la URL; las llaves de negocio son compuestas <code>(cuenta_id, id)</code>.</td></tr>
       <tr><td>Costos y márgenes</td><td>Costos y precios</td><td>Insumos con precio, recetas, gas y rendimiento; costo por unidad y margen en pesos y porcentaje calculados al vuelo.</td></tr>
-      <tr><td>Caja semanal + gastos + fiados + exportación</td><td>Caja</td><td>Ventas y gastos por semana, fiados con abonos y corte por rango de fechas que se descarga en CSV.</td></tr>
+      <tr><td>Caja semanal + gastos + fiados + exportación</td><td>Caja</td><td>Ventas y gastos por semana, fiados con abonos y corte por rango de fechas que se descarga como una plantilla de Excel con resumen, movimientos y fiados.</td></tr>
       <tr><td>Registrar ventas de forma ágil en caja</td><td>Caja</td><td>Botón principal grande, catálogo completo agrupado por categoría, buscador arriba con sugerencias por prefijo (por ejemplo “alm” → Almojábana) y botón X para limpiar, cantidades con − / + o editables escribiendo el número, opción de dejar la ventana abierta para varias ventas, paso de confirmar y ventana de cobro con medio de pago, monto recibido y cambio, fecha solo de hoy y monto con separador de miles.</td></tr>
       <tr><td>Ver gastos, ingresos y utilidad por día, semana o mes (solo dueño)</td><td>Estadísticas · Caja</td><td>Pantalla de Estadísticas solo para el dueño con vista Día (fecha específica), Semana y Mes; ingresos, gastos y utilidad de caja (ingresos menos gastos), ticket promedio, detalle por medio de pago y categoría de gasto, y gráfica día por día. El ayudante no ve el enlace ni puede entrar por la dirección o la API.</td></tr>
       <tr><td>Clientes/QR con consentimiento y baja</td><td>Clientes y QR · Página pública · Baja</td><td>QR descargable, consentimiento obligatorio para recibir promociones y enlace personal de baja o reactivación.</td></tr>

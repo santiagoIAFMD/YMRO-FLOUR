@@ -46,7 +46,7 @@ export const MEDIOS: Array<{ valor: string; etiqueta: string }> = [
 
 export const CATEGORIAS_GASTO: Array<{ valor: string; etiqueta: string }> = [
   { valor: 'insumos', etiqueta: 'Insumos' },
-  { valor: 'gas', etiqueta: 'Gas' },
+  { valor: 'servicios', etiqueta: 'Servicios' },
   { valor: 'arriendo', etiqueta: 'Arriendo' },
   { valor: 'sueldos', etiqueta: 'Sueldos' },
   { valor: 'otros', etiqueta: 'Otros' },
@@ -83,6 +83,7 @@ export function etiquetaMedio(valor: string | null | undefined): string {
 }
 
 export function etiquetaCategoriaGasto(valor: string | null | undefined): string {
+  if (valor === 'gas') return 'Servicios';
   return MAPA_CATEGORIAS_GASTO[valor ?? ''] ?? valor ?? '—';
 }
 

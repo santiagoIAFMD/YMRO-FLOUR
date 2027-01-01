@@ -165,7 +165,7 @@ CREATE TABLE IF NOT EXISTS gastos (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   cuenta_id text NOT NULL REFERENCES cuentas(id),
   fecha date NOT NULL,
-  categoria text NOT NULL CHECK (categoria IN ('insumos', 'gas', 'arriendo', 'sueldos', 'otros')),
+  categoria text NOT NULL CHECK (categoria IN ('insumos', 'servicios', 'arriendo', 'sueldos', 'otros')),
   descripcion text NOT NULL,
   monto numeric(14,2) NOT NULL CHECK (monto > 0),
   medio_pago text NOT NULL DEFAULT 'efectivo' CHECK (medio_pago IN ('efectivo', 'nequi', 'daviplata', 'transferencia')),

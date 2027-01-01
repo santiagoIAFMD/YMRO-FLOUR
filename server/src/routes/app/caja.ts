@@ -12,6 +12,7 @@ import {
   unoDe,
 } from '../../lib/errores';
 import { esFechaISO, hoyBogota, lunesDe } from '../../lib/fechas';
+import { armarCorteExcel } from '../../services/corte-excel';
 import { normalizarWhatsapp } from '../../lib/seguridad';
 import { auditar, auditorDesdeUsuario } from '../../services/auditoria';
 import { param } from '../../lib/http';
@@ -390,6 +391,20 @@ export function rutasCaja(db: BaseDatos): Router {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${nombre}"`);
     res.send(`\uFEFF${lineas.join('\r\n')}\r\n`);
+  });
+
+  router.get('/caja/corte.xls', requiereSesion, async (req, res) => {
+    const ctx = contextoUsuario(req);
+    const hoy = hoyBogota();
+    const desde = typeof req.query.desde === 'string' && req.query.desde ? req.query.desde : lunesDe(hoy);
+    const hasta = typeof req.query.hasta === 'string' && req.query.hasta ? req.query.hasta : hoy;
+    if (!esFechaISO(desde) || !esFechaISO(hasta)) throw badRequest('El rango de fechas del corte no es válido.');
+    if (desde > hasta) throw badRequest('La fecha inicial no puede ser posterior a la final.');
+    const corte = await obtenerCorteRango(db, ctx.cuentaId, desde, hasta);
+    const nombre = `corte_${slugArchivo(ctx.cuentaNombre)}_${desde}_${hasta}.xls`;
+    res.setHeader('Content-Type', 'application/vnd.ms-excel; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${nombre}"`);
+    res.send(`\uFEFF${armarCorteExcel({ cuentaNombre: ctx.cuentaNombre, generadoEn: new Date(), corte })}`);
   });
 
   return router;

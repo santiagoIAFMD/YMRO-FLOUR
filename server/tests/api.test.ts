@@ -1248,6 +1248,18 @@ test('caja: resumen semanal, meta, gastos, fiados y corte CSV', async () => {
   assert.equal(r.status, 400);
   r = await maria('GET', `/api/app/caja/corte.csv?desde=${hoy}&hasta=${hoy}`);
   assert.equal(r.status, 200);
+
+  r = await maria('GET', `/api/app/caja/corte.xls?desde=${hoy}&hasta=${hoy}`);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type') ?? '', /excel/);
+  assert.ok(r.texto.includes('CORTE DE CAJA'));
+  assert.ok(r.texto.includes('Panadería La Espiga'));
+  assert.ok(r.texto.includes('De dónde salió el dinero') || r.texto.includes('DE DÓNDE SALIÓ EL DINERO'));
+  assert.ok(r.texto.includes('Arriendo de prueba'));
+  assert.ok(r.texto.includes('Vecino Fiado'));
+  assert.ok(r.texto.includes("'=HYPERLINK"), 'el texto que empieza con = no queda como fórmula');
+  r = await maria('GET', '/api/app/caja/corte.xls?desde=2026-12-10&hasta=2026-12-01');
+  assert.equal(r.status, 400);
 });
 
 test('caja ronda 2: catálogo de venta, validaciones estrictas y estadísticas por día/semana/mes', async () => {

@@ -1118,6 +1118,9 @@ function HojaGasto({ onCerrar }: { onCerrar: () => void }) {
         <div className="campo">
           <span className="campo-etiqueta">¿Con qué lo pagaste?</span>
           <SelectorMedio valor={medio} onCambiar={setMedio} opciones={MEDIOS} />
+          <p className="mas-pequeno texto-3" style={{ margin: '6px 0 0' }}>
+            Así se sabe si el dinero salió de la caja o de una cuenta.
+          </p>
         </div>
         <Campo etiqueta="Fecha" requerido htmlFor="gasto-fecha">
           <input id="gasto-fecha" className="control" type="date" max={hoy} value={fecha} onChange={(e) => setFecha(e.target.value)} />
@@ -1338,8 +1341,8 @@ function HojaCorte({
   const descargar = async () => {
     setDescargando(true);
     try {
-      await descargarArchivo(`/app/caja/corte.csv${qs({ desde, hasta })}`, `corte-${desde}-a-${hasta}.csv`);
-      toast.exito('Corte descargado en CSV.');
+      await descargarArchivo(`/app/caja/corte.xls${qs({ desde, hasta })}`, `corte-${desde}-a-${hasta}.xls`);
+      toast.exito('Corte descargado.');
     } catch (err) {
       toast.error(mensajeError(err));
     } finally {
@@ -1362,7 +1365,7 @@ function HojaCorte({
             Cerrar
           </Boton>
           <Boton variante="primario" icono={Download} cargando={descargando} onClick={descargar} disabled={!d}>
-            Descargar CSV
+            Descargar corte
           </Boton>
         </>
       }
@@ -1465,7 +1468,11 @@ function HojaCorte({
                               {m.registrado_por_nombre ? ` · ${m.registrado_por_nombre}` : ''}
                             </div>
                           </td>
-                          <td>{m.tipo === 'venta' ? etiquetaMedio(m.medio_pago) : etiquetaCategoriaGasto(m.categoria)}</td>
+                          <td>
+                            {m.tipo === 'venta'
+                              ? etiquetaMedio(m.medio_pago)
+                              : `${etiquetaMedio(m.medio_pago)} · ${etiquetaCategoriaGasto(m.categoria)}`}
+                          </td>
                           <td className={cx('num negrita', m.tipo === 'venta' ? 'texto-verde' : 'texto-rojo')}>
                             {m.tipo === 'venta' ? '+' : '−'} {pesos(m.monto)}
                           </td>

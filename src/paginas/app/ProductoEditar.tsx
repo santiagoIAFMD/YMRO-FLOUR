@@ -407,7 +407,7 @@ function FormularioProducto({
                   const costoLinea = ins ? cant * ins.precio_base : 0;
                   return (
                     <div key={l.key} className="receta-fila">
-                      <div className="crecer" style={{ minWidth: 130 }}>
+                      <div className={cx('crecer', 'receta-insumo')}>
                         <div className="negrita">{ins?.nombre ?? 'Insumo'}</div>
                         <div className="mas-pequeno texto-3">
                           {ins ? (
@@ -421,7 +421,7 @@ function FormularioProducto({
                           )}
                         </div>
                       </div>
-                      <div style={{ width: 136 }}>
+                      <div className="receta-cantidad">
                         <DineroInput
                           valor={l.cantidad}
                           onCambiar={(v) => cambiarCantidad(l.key, v)}
@@ -432,7 +432,7 @@ function FormularioProducto({
                           aria-label={`Cantidad de ${ins?.nombre ?? 'insumo'}`}
                         />
                       </div>
-                      <div className="costo-linea cifra" style={{ width: 96 }}>
+                      <div className="costo-linea cifra">
                         {pesos(costoLinea)}
                       </div>
                       <Boton

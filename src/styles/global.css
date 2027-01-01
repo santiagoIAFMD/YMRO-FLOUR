@@ -82,7 +82,7 @@
   --fuente-titulo: 'Manrope Variable', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --fuente-texto: 'Manrope Variable', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --ancho-sidebar: 264px;
+  --ancho-sidebar: 16.5rem;
   --alto-barra-movil: 64px;
 }
 
@@ -177,6 +177,8 @@ body {
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  /* Red de seguridad: palabras muy largas (enlaces, correos) no rompen el ancho. */
+  overflow-wrap: break-word;
 }
 
 h1,
@@ -265,6 +267,10 @@ code,
   align-items: center;
   gap: 10px;
 }
+.flex > *,
+.entre > * {
+  min-width: 0;
+}
 .flex-arriba {
   align-items: flex-start;
 }
@@ -289,6 +295,12 @@ code,
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+.columna > * {
+  max-width: 100%;
+}
+.columna > .url-caja {
+  width: 100%;
 }
 .gap-4 {
   gap: 4px;
@@ -419,17 +431,19 @@ code,
   justify-content: center;
   gap: 8px;
   min-height: 44px;
-  padding: 0 20px;
+  padding: 8px 20px;
   border-radius: 999px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--marca-oscura);
   font-weight: 700;
   font-size: 0.93rem;
-  line-height: 1.1;
+  line-height: 1.15;
   text-align: center;
   text-decoration: none;
-  white-space: nowrap;
+  /* Los rótulos largos pueden ocupar dos líneas en vez de salirse de la pantalla. */
+  white-space: normal;
+  max-width: 100%;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.06s ease;
   user-select: none;
 }
@@ -501,13 +515,13 @@ code,
 }
 .btn-sm {
   min-height: 38px;
-  padding: 0 14px;
+  padding: 6px 14px;
   font-size: 0.83rem;
   gap: 6px;
 }
 .btn-lg {
   min-height: 52px;
-  padding: 0 26px;
+  padding: 10px 26px;
   font-size: 1rem;
 }
 .btn-bloque {
@@ -646,7 +660,10 @@ select.control {
   color: var(--tinta-2);
   font-weight: 700;
   font-size: 0.9rem;
+  line-height: 1.2;
   border-right: 1px solid var(--borde);
+  flex: none;
+  white-space: nowrap;
 }
 .prefijo > input {
   border: 0;
@@ -660,6 +677,13 @@ select.control {
 .prefijo > .sufijo {
   border-right: 0;
   border-left: 1px solid var(--borde);
+  /* Un sufijo largo (como "unidad(es)") se parte o encoge antes que desbordar. */
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 /* Casillas y opciones */
@@ -853,7 +877,14 @@ select.control {
 .tarjeta-cabecera h3 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.tarjeta-cabecera > * {
+  min-width: 0;
+  max-width: 100%;
 }
 .tarjeta-cabecera h2 svg,
 .tarjeta-cabecera h3 svg {
@@ -883,20 +914,21 @@ select.control {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .grid-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
 }
 .grid-4 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .grid-auto {
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
 }
 .grid-auto-sm {
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
 }
 .grid-kpi {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  /* El mínimo va en rem: al subir el zoom pide más ancho y las tarjetas pasan solas a una columna. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
   gap: 12px;
 }
 .grid-13 {
@@ -924,6 +956,7 @@ select.control {
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
 }
 .kpi-cabeza .kpi-etiqueta {
   padding-top: 5px;
@@ -952,6 +985,8 @@ select.control {
   align-items: center;
   gap: 6px;
   margin-bottom: 3px;
+  min-width: 0;
+  line-height: 1.25;
 }
 .kpi-etiqueta svg {
   flex: none;
@@ -1409,7 +1444,7 @@ select.control {
 .sidebar-pie-email {
   font-size: 0.73rem;
   color: var(--tinta-3);
-  max-width: 130px;
+  max-width: 100%;
 }
 .sidebar-pie .btn-salir {
   color: var(--tinta-2);
@@ -1446,11 +1481,17 @@ select.control {
   padding: 10px 16px;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
 }
 .barra-movil .marca-nombre {
   font-size: 1rem;
   color: var(--tinta);
+  white-space: nowrap;
+}
+.barra-movil > a {
+  flex: none;
+  min-width: 0;
 }
 .barra-movil-panaderia {
   display: flex;
@@ -1463,7 +1504,17 @@ select.control {
   border: 1px solid var(--borde);
   padding: 5px 11px;
   border-radius: 999px;
-  max-width: 55vw;
+  flex: 0 1 auto;
+  min-width: min(100%, 8rem);
+  max-width: 100%;
+  justify-content: center;
+  overflow: hidden;
+}
+.barra-movil-panaderia .truncar {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .pagina {
   width: 100%;
@@ -1500,6 +1551,12 @@ select.control {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  max-width: 100%;
+  min-width: 0;
+}
+.cabecera-pagina-acciones > * {
+  max-width: 100%;
+  min-width: 0;
 }
 .migas {
   display: inline-flex;
@@ -1530,15 +1587,17 @@ select.control {
   background: var(--barra-inferior-fondo);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--borde);
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
   box-shadow: 0 -6px 22px -12px rgba(33, 28, 24, 0.18);
 }
 .barra-inferior nav {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
+  gap: 2px;
   max-width: 560px;
   margin: 0 auto;
+  /* El texto de la barra se ajusta al ancho disponible (también con zoom alto). */
+  container-type: inline-size;
 }
 .barra-item {
   display: flex;
@@ -1546,17 +1605,30 @@ select.control {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 7px 2px 6px;
+  padding: 7px 1px 6px;
   border: 0;
   background: none;
   border-radius: 14px;
   color: var(--tinta-3);
-  font-size: 0.69rem;
+  font-size: clamp(0.54rem, 4.05cqi, 0.69rem);
   font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
   text-decoration: none;
   min-height: 54px;
+  min-width: 0;
   position: relative;
   transition: background-color 0.15s ease, color 0.15s ease;
+}
+.barra-item .barra-etiqueta {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.barra-item svg {
+  flex: none;
 }
 .barra-item:hover {
   text-decoration: none;
@@ -1625,6 +1697,7 @@ select.control {
 .hoja-cabecera h2,
 .hoja-cabecera h3 {
   font-size: 1.22rem;
+  overflow-wrap: break-word;
 }
 .hoja-sub {
   font-size: 0.85rem;
@@ -1649,42 +1722,55 @@ select.control {
 .hoja-cuerpo {
   padding: 18px 20px;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 14px;
   overscroll-behavior: contain;
+  min-width: 0;
 }
 /* Los hijos del cuerpo no se aplastan cuando el contenido supera el alto: el cuerpo hace scroll. */
 .hoja-cuerpo > * {
   flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
 }
 /* Pestañas dentro de una hoja: ancho completo y dos mitades iguales, también en celular. */
 .hoja-cuerpo > .segmentado {
   display: flex;
   width: 100%;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 5px;
+  border-radius: 20px;
 }
 .hoja-cuerpo > .segmentado button {
   flex: 1 1 0;
+  min-width: 0;
   justify-content: center;
   min-height: 44px;
-  padding: 8px 12px;
-  font-size: 0.92rem;
+  padding: 8px 10px;
+  font-size: 0.9rem;
+  white-space: normal;
+  line-height: 1.2;
 }
 .hoja-pie {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
   padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--borde);
   background: var(--superficie);
   flex-wrap: wrap;
   flex-shrink: 0;
+  min-width: 0;
 }
 .hoja-pie .btn {
   flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 14px;
+  padding-right: 14px;
 }
 .hoja-pie .btn-fantasma,
 .hoja-pie .btn-peligro-suave {
@@ -1833,12 +1919,12 @@ select.control {
 .segmentado {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 2px;
   padding: 4px;
   background: var(--fondo-2);
-  border-radius: 999px;
+  border-radius: 20px;
   max-width: 100%;
-  overflow-x: auto;
   scrollbar-width: none;
 }
 .segmentado::-webkit-scrollbar {
@@ -1884,12 +1970,22 @@ select.control {
 .navegador-periodo {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 2px;
   background: var(--superficie);
   border: 1px solid var(--borde);
-  border-radius: 999px;
+  border-radius: 24px;
   padding: 3px;
   box-shadow: var(--sombra);
+  max-width: 100%;
+  min-width: 0;
+}
+.navegador-fila {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
   max-width: 100%;
 }
 .navegador-periodo .nav-btn {
@@ -1910,10 +2006,14 @@ select.control {
 .navegador-periodo .nav-texto {
   font-weight: 800;
   font-size: 0.87rem;
-  padding: 0 8px;
+  padding: 4px 8px;
   text-align: center;
+  flex: 1 1 auto;
   min-width: 0;
-  white-space: nowrap;
+  max-width: 100%;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .navegador-periodo .nav-texto-mes {
   text-transform: lowercase;
@@ -2299,6 +2399,7 @@ details.truco > summary svg {
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
   color: var(--tinta-2);
+  white-space: nowrap;
 }
 .accesibilidad-compacta {
   gap: 6px;
@@ -2330,8 +2431,9 @@ details.truco > summary svg {
   min-height: 34px;
 }
 .accesibilidad-compacta .accesibilidad-nivel {
-  min-width: 48px;
+  min-width: 62px;
   min-height: 34px;
+  padding: 0 4px;
 }
 .sidebar-accesibilidad {
   padding: 0 16px 12px;
@@ -2577,7 +2679,7 @@ details.truco > summary svg {
 .publico-envoltura {
   min-height: 100dvh;
   background: var(--fondo);
-  padding-bottom: 96px;
+  padding-bottom: calc(96px + 2rem);
 }
 .publico-heroe {
   position: relative;
@@ -2634,6 +2736,14 @@ details.truco > summary svg {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+/* En pedidos el primer bloque es un encabezado, no una tarjeta: sin el traslape del hero. */
+.publico-heroe-pedidos {
+  padding-bottom: 22px;
+}
+.publico-contenido-pedidos {
+  margin-top: 0;
+  padding-top: 18px;
 }
 .publico-tabs {
   background: var(--superficie);
@@ -2728,27 +2838,42 @@ details.truco > summary svg {
 }
 .publico-barra-carrito {
   position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 12px;
+  right: 12px;
+  margin: 0 auto;
   bottom: 14px;
-  width: min(728px, calc(100vw - 24px));
+  width: auto;
+  max-width: 728px;
   background: var(--carrito-fondo);
   color: #ffffff;
   border-radius: 20px;
   padding: 10px 12px 10px 18px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
   box-shadow: var(--sombra-fuerte);
   z-index: 50;
   animation: subir 0.22s ease both;
+}
+.publico-barra-carrito > div:first-child {
+  flex: 1 1 8.5rem;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+.publico-barra-carrito .btn {
+  flex: 1 1 auto;
 }
 .publico-barra-carrito .total {
   font-family: var(--fuente-titulo);
   font-weight: 800;
   font-size: 1.28rem;
   line-height: 1.15;
+  white-space: nowrap;
 }
 .publico-barra-carrito .detalle {
   font-size: 0.76rem;
@@ -2789,16 +2914,23 @@ details.truco > summary svg {
 }
 .publico-volver {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   width: fit-content;
+  max-width: 100%;
   border: 0;
   background: transparent;
   color: var(--marca-oscura);
   font-weight: 700;
   font-size: 0.88rem;
+  line-height: 1.3;
+  text-align: left;
   padding: 4px 2px;
   cursor: pointer;
+}
+.publico-volver svg {
+  flex: none;
+  margin-top: 2px;
 }
 .publico-catalogo {
   display: grid;
@@ -3061,16 +3193,18 @@ details.truco > summary svg {
   border-radius: 12px;
   padding: 8px 8px 8px 12px;
   min-width: 0;
+  max-width: 100%;
   flex: 1;
+  box-sizing: border-box;
+  align-self: stretch;
 }
 .url-caja code {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   color: var(--tinta-2);
   font-size: 0.8rem;
+  line-height: 1.35;
 }
 
 /* ===================== Tablas simples ===================== */
@@ -3171,7 +3305,7 @@ a.ficha-producto:hover {
 /* ===================== Receta / formularios complejos ===================== */
 .receta-fila {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(88px, 0.7fr) auto auto;
+  grid-template-columns: minmax(0, 1.5fr) minmax(120px, 0.8fr) auto auto;
   gap: 8px;
   align-items: center;
   padding: 10px;
@@ -3179,13 +3313,16 @@ a.ficha-producto:hover {
   border-radius: 12px;
   background: var(--superficie-2);
 }
+.receta-fila .receta-cantidad {
+  min-width: 0;
+}
 .receta-fila .costo-linea {
   font-size: 0.82rem;
   font-weight: 700;
   color: var(--tinta-2);
   font-variant-numeric: tabular-nums;
   text-align: right;
-  min-width: 76px;
+  min-width: 52px;
 }
 .caja-viva {
   background: var(--superficie);
@@ -3335,7 +3472,7 @@ a.ficha-producto:hover {
 /* ===================== Caja: venta ágil ===================== */
 .btn-venta-principal {
   min-height: 56px;
-  padding: 0 28px;
+  padding: 10px 24px;
   font-size: 1.06rem;
   font-weight: 800;
   letter-spacing: 0.01em;
@@ -3590,11 +3727,16 @@ a.ficha-producto:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   padding: 12px 14px;
   border-radius: 14px;
   border: 1.5px solid var(--borde);
   background: var(--superficie-2);
+}
+.venta-cambio > div {
+  flex: 1 1 9rem;
+  min-width: 0;
 }
 .venta-cambio-etiqueta {
   font-weight: 800;
@@ -3711,19 +3853,19 @@ a.ficha-producto:hover {
   body {
     font-size: 0.9375rem;
   }
+  .grid-4 {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  }
   .grid-2,
   .grid-3 {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .grid-4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .tarjeta {
     padding: 16px;
     border-radius: 18px;
   }
   .grid-kpi {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
     gap: 10px;
   }
   .kpi {
@@ -3761,14 +3903,15 @@ a.ficha-producto:hover {
     padding: 14px 16px;
   }
   .hoja-pie {
-    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
   }
   .venta-pie-resumen {
     flex: 1 1 100%;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 10px;
+    gap: 2px 10px;
   }
   .venta-pie-resumen strong {
     font-size: 1.2rem;
@@ -3783,10 +3926,13 @@ a.ficha-producto:hover {
     max-width: none;
   }
   .receta-fila {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     row-gap: 8px;
   }
   .receta-fila .receta-insumo {
+    grid-column: 1 / -1;
+  }
+  .receta-fila .receta-cantidad {
     grid-column: 1 / -1;
   }
   .receta-fila .costo-linea {
@@ -3819,13 +3965,29 @@ a.ficha-producto:hover {
 
 @media (max-width: 420px) {
   .grid-4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
   }
   .campo-fila {
     grid-template-columns: minmax(0, 1fr);
   }
   .publico-tab {
     font-size: 0.88rem;
+  }
+  .barra-movil {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .barra-movil .marca-logo {
+    width: 34px;
+    height: auto;
+  }
+  .barra-movil .marca-nombre {
+    font-size: 0.9rem;
+  }
+  .barra-movil-panaderia {
+    font-size: 0.74rem;
+    padding: 4px 9px;
+    gap: 5px;
   }
 }
 
@@ -3886,9 +4048,19 @@ a.ficha-producto:hover {
   background: var(--marca-suave);
   color: var(--marca-oscura);
 }
+.admin-controles {
+  margin-left: auto;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
 .admin-usuario {
   color: var(--tinta-2);
   max-width: 190px;
+  min-width: 0;
 }
 .admin-salir {
   width: 38px;
@@ -3925,7 +4097,7 @@ a.ficha-producto:hover {
     font-size: 0.83rem;
   }
   .admin-usuario {
-    max-width: 120px;
+    display: none;
   }
 }
 

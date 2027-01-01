@@ -7,7 +7,7 @@ import { mapaCostos } from './costos';
 export const MEDIOS_PAGO = ['efectivo', 'nequi', 'daviplata', 'transferencia'] as const;
 export type MedioPago = (typeof MEDIOS_PAGO)[number];
 
-export const CATEGORIAS_GASTO = ['insumos', 'gas', 'arriendo', 'sueldos', 'otros'] as const;
+export const CATEGORIAS_GASTO = ['insumos', 'servicios', 'arriendo', 'sueldos', 'otros'] as const;
 export type CategoriaGasto = (typeof CATEGORIAS_GASTO)[number];
 
 export const ORIGENES_VENTA = ['caja', 'pedido', 'b2b', 'encargo', 'encargo_abono', 'fiado_pago'] as const;
