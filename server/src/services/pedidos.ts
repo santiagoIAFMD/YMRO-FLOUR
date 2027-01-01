@@ -4,9 +4,11 @@ import { aNumero, badRequest, conflict, notFound, redondear } from '../lib/error
 import { hoyBogota } from '../lib/fechas';
 import { generarCodigoPedido } from '../lib/seguridad';
 import type { ContextoUsuario } from '../lib/contexto';
-import { auditar, auditorDesdeUsuario } from './auditoria';
+import { auditar, auditorDesdeUsuario, auditorPublico } from './auditoria';
 import type { MedioPago } from './caja';
 import { listarProductos } from './costos';
+
+export type EstadoPedido = 'por_confirmar' | 'pendiente' | 'listo' | 'entregado' | 'cancelado';
 
 export interface PedidoItemDetalle {
   id: string;
@@ -27,7 +29,7 @@ export interface PedidoDetalle {
   hora_recogida: string | null;
   pago_estado: 'al_recoger' | 'pagado';
   medio_pago: MedioPago;
-  estado: 'pendiente' | 'listo' | 'entregado' | 'cancelado';
+  estado: EstadoPedido;
   nota: string | null;
   total: number;
   origen: 'publico' | 'mostrador';
@@ -36,6 +38,24 @@ export interface PedidoDetalle {
   actualizado_en: string | null;
   entregado_en: string | null;
   items: PedidoItemDetalle[];
+}
+
+/** Lo que se le devuelve a quien hace un pedido desde el enlace público (sin costos). */
+export interface PedidoPublico {
+  id: string;
+  codigo: string;
+  estado: 'por_confirmar';
+  cliente_nombre: string;
+  fecha_recogida: string;
+  hora_recogida: string | null;
+  nota: string | null;
+  total: number;
+  items: Array<{
+    nombre_producto: string;
+    cantidad: number;
+    precio_unitario: number;
+    subtotal: number;
+  }>;
 }
 
 function mapearPedido(fila: Record<string, any>, itemsFilas: Record<string, any>[]): PedidoDetalle {
@@ -98,7 +118,7 @@ export async function listarPedidos(q: Consultable, cuentaId: string, filtros: F
   const params: unknown[] = [cuentaId];
   const estado = filtros.estado ?? 'activos';
   if (estado === 'activos') {
-    condiciones.push(`estado IN ('pendiente', 'listo')`);
+    condiciones.push(`estado IN ('por_confirmar', 'pendiente', 'listo')`);
   } else if (estado !== 'todos') {
     params.push(estado);
     condiciones.push(`estado = $${params.length}`);
@@ -114,7 +134,7 @@ export async function listarPedidos(q: Consultable, cuentaId: string, filtros: F
   const limite = Math.min(Math.max(filtros.limite ?? 200, 1), 500);
   const filas = await q.query(
     `SELECT * FROM pedidos WHERE ${condiciones.join(' AND ')}
-     ORDER BY CASE estado WHEN 'listo' THEN 0 WHEN 'pendiente' THEN 1 WHEN 'entregado' THEN 2 ELSE 3 END,
+     ORDER BY CASE estado WHEN 'por_confirmar' THEN 0 WHEN 'listo' THEN 1 WHEN 'pendiente' THEN 2 WHEN 'entregado' THEN 3 ELSE 4 END,
               fecha_recogida DESC, hora_recogida DESC NULLS LAST, creado_en DESC
      LIMIT ${limite}`,
     params,
@@ -126,9 +146,16 @@ export async function listarPedidos(q: Consultable, cuentaId: string, filtros: F
     `SELECT estado, COUNT(*)::int AS n FROM pedidos WHERE cuenta_id = $1 GROUP BY estado`,
     [cuentaId],
   );
-  const contadores: Record<string, number> = { pendiente: 0, listo: 0, entregado: 0, cancelado: 0, activos: 0 };
+  const contadores: Record<string, number> = {
+    por_confirmar: 0,
+    pendiente: 0,
+    listo: 0,
+    entregado: 0,
+    cancelado: 0,
+    activos: 0,
+  };
   for (const c of conteoFilas) contadores[c.estado] = Number(c.n);
-  contadores.activos = contadores.pendiente + contadores.listo;
+  contadores.activos = contadores.por_confirmar + contadores.pendiente + contadores.listo;
   return { pedidos, contadores };
 }
 
@@ -159,14 +186,41 @@ export interface EntradaPedidoMostrador {
   items: Array<{ producto_id: string; cantidad: number }>;
 }
 
-export async function crearPedidoMostrador(q: Consultable, ctx: ContextoUsuario, datos: EntradaPedidoMostrador): Promise<string> {
-  const productos = await listarProductos(q, ctx.cuentaId, { soloActivos: true });
+export interface EntradaPedidoPublico {
+  cliente_nombre: string;
+  cliente_whatsapp: string;
+  fecha_recogida: string;
+  hora_recogida: string | null;
+  nota?: string | null;
+  items: Array<{ producto_id: string; cantidad: number }>;
+}
+
+interface LineaCalculada {
+  producto_id: string;
+  nombre_producto: string;
+  cantidad: number;
+  precio_unitario: number;
+  costo_unitario: number;
+}
+
+/**
+ * Resuelve los precios y costos en el servidor con los productos ACTIVOS de la cuenta.
+ * Lo que mande el cliente (precio, total, costo) se ignora por completo.
+ */
+async function calcularLineasPedido(
+  q: Consultable,
+  cuentaId: string,
+  items: Array<{ producto_id: string; cantidad: number }>,
+): Promise<{ lineas: LineaCalculada[]; total: number }> {
+  const productos = await listarProductos(q, cuentaId, { soloActivos: true });
   const porId = new Map(productos.map((p) => [p.id, p]));
-  const lineas: Array<{ producto_id: string; nombre_producto: string; cantidad: number; precio_unitario: number; costo_unitario: number }> = [];
+  const lineas: LineaCalculada[] = [];
   let total = 0;
-  for (const item of datos.items) {
+  for (const item of items) {
     const producto = porId.get(item.producto_id);
-    if (!producto) throw badRequest('Uno de los productos ya no está disponible. Actualiza la lista e inténtalo de nuevo.');
+    if (!producto) {
+      throw badRequest('Uno de los productos ya no está disponible. Actualiza la lista e inténtalo de nuevo.');
+    }
     lineas.push({
       producto_id: producto.id,
       nombre_producto: producto.nombre,
@@ -176,7 +230,21 @@ export async function crearPedidoMostrador(q: Consultable, ctx: ContextoUsuario,
     });
     total += item.cantidad * producto.precio_venta;
   }
-  total = redondear(total, 2);
+  return { lineas, total: redondear(total, 2) };
+}
+
+async function insertarItemsPedido(q: Consultable, cuentaId: string, pedidoId: string, lineas: LineaCalculada[]) {
+  for (const l of lineas) {
+    await q.query(
+      `INSERT INTO pedido_items (cuenta_id, pedido_id, producto_id, nombre_producto, cantidad, precio_unitario, costo_unitario)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [cuentaId, pedidoId, l.producto_id, l.nombre_producto, l.cantidad, l.precio_unitario, l.costo_unitario],
+    );
+  }
+}
+
+export async function crearPedidoMostrador(q: Consultable, ctx: ContextoUsuario, datos: EntradaPedidoMostrador): Promise<string> {
+  const { lineas, total } = await calcularLineasPedido(q, ctx.cuentaId, datos.items);
   const codigo = await generarCodigoPedidoUnico(q, ctx.cuentaId);
   const [pedido] = await q.query(
     `INSERT INTO pedidos (cuenta_id, codigo, cliente_nombre, cliente_whatsapp, fecha_recogida, hora_recogida,
@@ -196,13 +264,7 @@ export async function crearPedidoMostrador(q: Consultable, ctx: ContextoUsuario,
       ctx.usuarioId,
     ],
   );
-  for (const l of lineas) {
-    await q.query(
-      `INSERT INTO pedido_items (cuenta_id, pedido_id, producto_id, nombre_producto, cantidad, precio_unitario, costo_unitario)
-       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-      [ctx.cuentaId, pedido.id, l.producto_id, l.nombre_producto, l.cantidad, l.precio_unitario, l.costo_unitario],
-    );
-  }
+  await insertarItemsPedido(q, ctx.cuentaId, pedido.id as string, lineas);
   await auditar(q, auditorDesdeUsuario(ctx), {
     categoria: 'pedidos',
     accion: 'pedido.creado',
@@ -214,8 +276,87 @@ export async function crearPedidoMostrador(q: Consultable, ctx: ContextoUsuario,
   return pedido.id as string;
 }
 
+/**
+ * Pedido hecho por un cliente desde el enlace público /p/{cuenta_id}.
+ * Entra como 'por_confirmar', siempre se paga al recoger y queda guardado aunque
+ * el cliente no alcance a enviar el resumen por WhatsApp.
+ */
+export async function crearPedidoPublico(
+  q: Consultable,
+  cuentaId: string,
+  datos: EntradaPedidoPublico,
+): Promise<PedidoPublico> {
+  const { lineas, total } = await calcularLineasPedido(q, cuentaId, datos.items);
+  const codigo = await generarCodigoPedidoUnico(q, cuentaId);
+  const [pedido] = await q.query(
+    `INSERT INTO pedidos (cuenta_id, codigo, cliente_nombre, cliente_whatsapp, fecha_recogida, hora_recogida,
+                          pago_estado, medio_pago, estado, nota, total, origen, creado_por)
+     VALUES ($1,$2,$3,$4,$5,$6,'al_recoger','efectivo','por_confirmar',$7,$8,'publico',NULL) RETURNING id`,
+    [
+      cuentaId,
+      codigo,
+      datos.cliente_nombre,
+      datos.cliente_whatsapp,
+      datos.fecha_recogida,
+      datos.hora_recogida,
+      datos.nota ?? null,
+      total,
+    ],
+  );
+  await insertarItemsPedido(q, cuentaId, pedido.id as string, lineas);
+  await auditar(q, auditorPublico(cuentaId), {
+    categoria: 'pedidos',
+    accion: 'pedido.creado_publico',
+    entidad: 'pedido',
+    entidadId: pedido.id,
+    descripcion: `Recibió el pedido público ${codigo} de ${datos.cliente_nombre} para recoger el ${datos.fecha_recogida}${datos.hora_recogida ? ` a las ${datos.hora_recogida}` : ''} por $${Math.round(total).toLocaleString('es-CO')} (por confirmar).`,
+    datos: { codigo, total, origen: 'publico', items: lineas.length },
+  });
+  return {
+    id: pedido.id as string,
+    codigo,
+    estado: 'por_confirmar',
+    cliente_nombre: datos.cliente_nombre,
+    fecha_recogida: datos.fecha_recogida,
+    hora_recogida: datos.hora_recogida,
+    nota: datos.nota ?? null,
+    total,
+    items: lineas.map((l) => ({
+      nombre_producto: l.nombre_producto,
+      cantidad: l.cantidad,
+      precio_unitario: l.precio_unitario,
+      subtotal: redondear(l.cantidad * l.precio_unitario, 2),
+    })),
+  };
+}
+
+/** Pasa un pedido 'por_confirmar' (del enlace público) a la cola 'pendiente'. */
+export async function confirmarPedido(q: Consultable, ctx: ContextoUsuario, pedidoId: string): Promise<void> {
+  const fila = await obtenerFilaPedido(q, ctx.cuentaId, pedidoId);
+  if (fila.estado === 'por_confirmar') {
+    await q.query(
+      `UPDATE pedidos SET estado = 'pendiente', actualizado_en = now() WHERE cuenta_id = $1 AND id = $2`,
+      [ctx.cuentaId, pedidoId],
+    );
+    await auditar(q, auditorDesdeUsuario(ctx), {
+      categoria: 'pedidos',
+      accion: 'pedido.confirmado',
+      entidad: 'pedido',
+      entidadId: pedidoId,
+      descripcion: `Confirmó el pedido ${fila.codigo} de ${fila.cliente_nombre} ($${Math.round(aNumero(fila.total)).toLocaleString('es-CO')}) y lo pasó a la cola.`,
+    });
+    return;
+  }
+  if (fila.estado === 'cancelado') throw conflict('Este pedido está cancelado; no se puede confirmar.');
+  if (fila.estado === 'entregado') throw conflict('Este pedido ya fue entregado.');
+  throw conflict('Este pedido ya fue confirmado.');
+}
+
 export async function marcarPedidoListo(q: Consultable, ctx: ContextoUsuario, pedidoId: string): Promise<void> {
   const fila = await obtenerFilaPedido(q, ctx.cuentaId, pedidoId);
+  if (fila.estado === 'por_confirmar') {
+    throw conflict('Primero confirma el pedido para pasarlo a la cola.');
+  }
   if (fila.estado === 'entregado') throw conflict('Este pedido ya fue entregado.');
   if (fila.estado === 'cancelado') throw conflict('Este pedido está cancelado.');
   if (fila.estado === 'listo') return;
@@ -247,6 +388,9 @@ export async function entregarPedido(
   opciones: { medio_pago?: MedioPago } = {},
 ): Promise<ResultadoEntregaPedido> {
   const fila = await obtenerFilaPedido(q, ctx.cuentaId, pedidoId);
+  if (fila.estado === 'por_confirmar') {
+    throw conflict('Este pedido todavía está por confirmar. Confírmalo antes de entregarlo.');
+  }
   if (fila.estado === 'entregado') throw conflict('Este pedido ya fue entregado.');
   if (fila.estado === 'cancelado') throw conflict('Este pedido está cancelado; no se puede entregar.');
   const items = await q.query('SELECT * FROM pedido_items WHERE cuenta_id = $1 AND pedido_id = $2 ORDER BY nombre_producto', [
@@ -292,16 +436,21 @@ export async function cancelarPedido(q: Consultable, ctx: ContextoUsuario, pedid
   const fila = await obtenerFilaPedido(q, ctx.cuentaId, pedidoId);
   if (fila.estado === 'entregado') throw conflict('No puedes cancelar un pedido que ya fue entregado.');
   if (fila.estado === 'cancelado') return;
-  const nota = motivo ? `${fila.nota ? `${fila.nota} · ` : ''}Cancelado: ${motivo}`.slice(0, 500) : fila.nota;
+  const eraPorConfirmar = fila.estado === 'por_confirmar';
+  const motivoFinal = motivo?.trim() || (eraPorConfirmar ? 'Rechazado por la panadería' : null);
+  const prefijo = eraPorConfirmar ? 'Rechazado' : 'Cancelado';
+  const nota = motivoFinal ? `${fila.nota ? `${fila.nota} · ` : ''}${prefijo}: ${motivoFinal}`.slice(0, 500) : fila.nota;
   await q.query(
     `UPDATE pedidos SET estado = 'cancelado', nota = $3, actualizado_en = now() WHERE cuenta_id = $1 AND id = $2`,
     [ctx.cuentaId, pedidoId, nota],
   );
   await auditar(q, auditorDesdeUsuario(ctx), {
     categoria: 'pedidos',
-    accion: 'pedido.cancelado',
+    accion: eraPorConfirmar ? 'pedido.rechazado' : 'pedido.cancelado',
     entidad: 'pedido',
     entidadId: pedidoId,
-    descripcion: `Canceló el pedido ${fila.codigo} de ${fila.cliente_nombre}${motivo ? ` (${motivo})` : ''}.`,
+    descripcion: eraPorConfirmar
+      ? `Rechazó el pedido ${fila.codigo} de ${fila.cliente_nombre}${motivoFinal ? ` (${motivoFinal})` : ''}.`
+      : `Canceló el pedido ${fila.codigo} de ${fila.cliente_nombre}${motivoFinal ? ` (${motivoFinal})` : ''}.`,
   });
 }

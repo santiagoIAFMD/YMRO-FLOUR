@@ -56,6 +56,42 @@ export interface ConfigCuenta {
   porcentaje_cargo_variable: number;
   tope_cargo_variable_cop: number;
   mantenimiento_cop: number;
+  whatsapp_pedidos: string | null;
+  pedidos_remotos_activo: boolean;
+}
+
+export interface ProductoPublico {
+  id: string;
+  nombre: string;
+  categoria: string;
+  precio_venta: number;
+  foto: string;
+}
+
+export interface CatalogoPublicoRespuesta {
+  cuenta: { id: string; nombre: string; activa: boolean };
+  pedidos_remotos_activo: boolean;
+  whatsapp_pedidos: string | null;
+  fecha_min: string;
+  fecha_max: string;
+  productos: ProductoPublico[];
+}
+
+export interface PedidoPublicoCreado {
+  id: string;
+  codigo: string;
+  estado: 'por_confirmar';
+  cliente_nombre: string;
+  fecha_recogida: string;
+  hora_recogida: string | null;
+  nota: string | null;
+  total: number;
+  items: Array<{
+    nombre_producto: string;
+    cantidad: number;
+    precio_unitario: number;
+    subtotal: number;
+  }>;
 }
 
 export interface ProductoSimple {
@@ -85,7 +121,7 @@ export interface Pedido {
   hora_recogida: string | null;
   pago_estado: 'al_recoger' | 'pagado';
   medio_pago: string;
-  estado: 'pendiente' | 'listo' | 'entregado' | 'cancelado';
+  estado: 'por_confirmar' | 'pendiente' | 'listo' | 'entregado' | 'cancelado';
   nota: string | null;
   total: number;
   origen: 'publico' | 'mostrador';
@@ -97,7 +133,14 @@ export interface Pedido {
 
 export interface PedidosRespuesta {
   pedidos: Pedido[];
-  contadores: { pendiente: number; listo: number; entregado: number; cancelado: number; activos: number };
+  contadores: {
+    por_confirmar: number;
+    pendiente: number;
+    listo: number;
+    entregado: number;
+    cancelado: number;
+    activos: number;
+  };
   hoy: string;
 }
 
@@ -235,6 +278,34 @@ export interface CajaResumen {
   fiados_nuevos_semana: number;
   fiados: Fiado[];
   movimientos: MovimientoCaja[];
+}
+
+export interface ProductoVentaCaja {
+  id: string;
+  nombre: string;
+  categoria: string;
+  precio_venta: number;
+}
+
+export type VistaEstadisticas = 'dia' | 'semana' | 'mes';
+
+export interface EstadisticasRespuesta {
+  vista: VistaEstadisticas;
+  fecha: string;
+  hoy: string;
+  desde: string;
+  hasta: string;
+  periodo: string;
+  ingresos: number;
+  gastos: number;
+  utilidad: number;
+  en_rojo: boolean;
+  ventas_registradas: number;
+  gastos_registrados: number;
+  ticket_promedio: number;
+  ventas_por_dia: Array<{ fecha: string; ventas: number; gastos: number }>;
+  ventas_por_medio: Array<{ medio: string; total: number }>;
+  gastos_por_categoria: Array<{ categoria: string; total: number }>;
 }
 
 export interface CorteCaja {

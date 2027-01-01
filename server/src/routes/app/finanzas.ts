@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import type { BaseDatos } from '../../db/tipos';
 import { contextoUsuario, requiereDueno } from '../../lib/auth';
-import { badRequest } from '../../lib/errores';
-import { esPeriodo, hoyBogota, nombreMes, periodoDe } from '../../lib/fechas';
+import { badRequest, unoDe } from '../../lib/errores';
+import { esFechaISO, esPeriodo, hoyBogota, nombreMes, periodoDe } from '../../lib/fechas';
 import { obtenerMiCobro } from '../../services/cobro';
 import { listarProductos, obtenerConfig } from '../../services/costos';
+import { VISTAS_ESTADISTICAS, obtenerEstadisticas } from '../../services/estadisticas';
 import { calcularUtilidadAtribuible } from '../../services/utilidad';
 
 function periodoDeQuery(valor: unknown): string {
@@ -61,6 +62,22 @@ export function rutasFinanzas(db: BaseDatos): Router {
         cargo_variable: '20 % de la utilidad atribuible positiva, con tope de $200.000 al mes (redondeado al peso).',
       },
     });
+  });
+
+  // Estadísticas de caja del dueño: ingresos, gastos y utilidad por día, semana o mes.
+  router.get('/estadisticas', requiereDueno, async (req, res) => {
+    const ctx = contextoUsuario(req);
+    const hoy = hoyBogota();
+    const vista =
+      req.query.vista === undefined || req.query.vista === ''
+        ? 'semana'
+        : unoDe(req.query.vista, VISTAS_ESTADISTICAS, 'El tipo de vista');
+    const fecha = req.query.fecha === undefined || req.query.fecha === '' ? hoy : req.query.fecha;
+    if (!esFechaISO(fecha)) throw badRequest('La fecha no es válida. Usa el formato AAAA-MM-DD.');
+    if (fecha > hoy) throw badRequest('No puedes ver estadísticas de fechas futuras.');
+    if (fecha < '2020-01-01') throw badRequest('La fecha es demasiado antigua. Elige una desde 2020.');
+    const datos = await obtenerEstadisticas(db, ctx.cuentaId, vista, fecha);
+    res.json({ ...datos, hoy, periodo: periodoDe(fecha) });
   });
 
   // Lo que le corresponde pagar a la panadería este mes (mantenimiento solo cada 4 meses).

@@ -3,15 +3,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BellOff,
   BellRing,
+  Copy,
   QrCode,
   Search,
+  Share2,
   ShieldCheck,
+  ShoppingBag,
   UserRoundX,
   Users,
 } from 'lucide-react';
-import { api, mensajeError } from '../../lib/api';
+import { api, mensajeError, urlPedidosPanaderia } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { useTitulo } from '../../lib/hooks';
+import { copiarTexto, useTitulo } from '../../lib/hooks';
 import { fechaCorta, fechaHoraBogota } from '../../lib/fechas';
 import { mostrarWhatsapp } from '../../lib/formato';
 import type { Cliente } from '../../lib/tipos';
@@ -41,6 +44,7 @@ export function PaginaClientes() {
   const confirmar = useConfirmar();
   const [busqueda, setBusqueda] = useState('');
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const [copiadoEnlace, setCopiadoEnlace] = useState(false);
   const esDueno = usuario?.rol === 'dueno';
 
   const consulta = useQuery({
@@ -97,6 +101,31 @@ export function PaginaClientes() {
 
   const cuentaId = usuario?.cuenta?.id ?? '';
   const nombreCuenta = usuario?.cuenta?.nombre ?? 'Mi panadería';
+  const enlacePedidos = cuentaId ? urlPedidosPanaderia(cuentaId) : '';
+
+  const copiarEnlacePedidos = async () => {
+    const ok = await copiarTexto(enlacePedidos);
+    setCopiadoEnlace(ok);
+    if (ok) toast.exito('Enlace de pedidos copiado.');
+    else toast.error('No pudimos copiar el enlace.');
+  };
+
+  const compartirEnlacePedidos = async () => {
+    if (!enlacePedidos) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: nombreCuenta,
+          text: '¿Quieres apartar productos para recoger? Pide aquí:',
+          url: enlacePedidos,
+        });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError') return;
+      }
+    }
+    await copiarEnlacePedidos();
+  };
 
   return (
     <div className="pagina">
@@ -128,15 +157,41 @@ export function PaginaClientes() {
             <div className="tarjeta">
               <div className="tarjeta-cabecera">
                 <h3>
-                  <QrCode size={19} aria-hidden /> Tu QR y enlace público
+                  <QrCode size={19} aria-hidden /> Tu QR y enlaces públicos
                 </h3>
+              </div>
+              <div className="etiqueta-seccion" style={{ marginBottom: 8 }}>
+                QR para recibir promociones
               </div>
               <TarjetaQR cuentaId={cuentaId} nombre={nombreCuenta} />
               <div className="tarjeta-pie">
-                Tus clientes escanean el QR o abren el enlace y se registran para recibir promociones por WhatsApp. La
-                página pública solo muestra el nombre de tu panadería y el formulario de registro; no muestra productos ni
+                Tus clientes escanean el QR o abren este enlace y se registran para recibir promociones por WhatsApp. Esta
+                página solo muestra el nombre de tu panadería y el formulario de registro; no muestra productos ni
                 precios.
               </div>
+
+              {enlacePedidos && (
+                <div style={{ borderTop: '1px solid var(--borde)', marginTop: 14, paddingTop: 14 }} className="columna gap-8">
+                  <div className="etiqueta-seccion" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <ShoppingBag size={14} aria-hidden /> Enlace para pedidos y recogida
+                  </div>
+                  <div className="url-caja">
+                    <code>{enlacePedidos}</code>
+                  </div>
+                  <div className="flex gap-8 envolver">
+                    <Boton variante="secundario" tamano="sm" icono={Copy} onClick={copiarEnlacePedidos}>
+                      {copiadoEnlace ? 'Copiado' : 'Copiar enlace'}
+                    </Boton>
+                    <Boton variante="secundario" tamano="sm" icono={Share2} onClick={compartirEnlacePedidos}>
+                      Compartir
+                    </Boton>
+                  </div>
+                  <p className="mas-pequeno texto-2" style={{ margin: 0 }}>
+                    Es un enlace aparte del QR: muestra tu catálogo con precios para pedir y recoger. Compártelo en tus
+                    estados de WhatsApp, la bio de tus redes, tu perfil de Google Maps y tus respuestas rápidas.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="columna gap-16">

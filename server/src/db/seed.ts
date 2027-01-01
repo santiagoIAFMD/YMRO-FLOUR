@@ -21,6 +21,21 @@ import { generarCobrosPeriodo } from '../services/cobro';
 import { mapaCostos } from '../services/costos';
 import type { ContextoAuditor } from '../lib/contexto';
 
+/**
+ * Instante de Bogotá para datos de ejemplo. Si es de hoy y quedaría en el futuro
+ * (la semilla usa horas fijas), lo ubica justo antes de la hora actual para que
+ * no existan ventas, gastos ni campañas "de más tarde".
+ */
+function instanteBogotaSeed(fecha: string, hora: string): Date {
+  const ahora = new Date();
+  const instante = instanteBogota(fecha, hora);
+  if (fecha === hoyBogota(ahora) && instante.getTime() > ahora.getTime()) {
+    const inicioDia = instanteBogota(fecha, '00:00').getTime();
+    return new Date(Math.max(inicioDia, ahora.getTime() - 1000));
+  }
+  return instante;
+}
+
 interface InsumoSeed {
   nombre: string;
   unidad: 'g' | 'ml' | 'unidad';
@@ -137,7 +152,7 @@ async function ventaSemilla(
     medioPago: datos.medio,
     origen: 'caja',
     items,
-    creadoEn: instanteBogota(datos.fecha, datos.hora),
+    creadoEn: instanteBogotaSeed(datos.fecha, datos.hora),
   });
   await auditar(q, actorVenta, {
     categoria: 'ventas',
@@ -174,7 +189,7 @@ async function crearGastoSeed(
       datos.monto,
       datos.medio,
       datos.usuarioId,
-      instanteBogota(datos.fecha, datos.hora),
+      instanteBogotaSeed(datos.fecha, datos.hora),
     ],
   );
   await auditar(q, actorGasto, {
@@ -195,7 +210,7 @@ async function crearClienteSeed(
 ): Promise<string> {
   const hoy = hoyBogota();
   const token = generarTokenBaja();
-  const consentimiento = instanteBogota(sumarDias(hoy, -datos.diasConsentimiento), '11:00');
+  const consentimiento = instanteBogotaSeed(sumarDias(hoy, -datos.diasConsentimiento), '11:00');
   const [cli] = await q.query(
     `INSERT INTO clientes (cuenta_id, nombre, whatsapp, acepta_promociones, fecha_consentimiento, fecha_baja, token_baja, creado_en)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
@@ -205,7 +220,7 @@ async function crearClienteSeed(
       datos.whatsapp,
       !datos.fechaBaja,
       consentimiento,
-      datos.fechaBaja ? instanteBogota(datos.fechaBaja, '12:00') : null,
+      datos.fechaBaja ? instanteBogotaSeed(datos.fechaBaja, '12:00') : null,
       token,
       consentimiento,
     ],
@@ -225,12 +240,12 @@ async function crearPedidoSeed(
     horaRecogida: string;
     pagoEstado: 'al_recoger' | 'pagado';
     medio: 'efectivo' | 'nequi' | 'daviplata' | 'transferencia';
-    estado: 'pendiente' | 'listo' | 'entregado' | 'cancelado';
+    estado: 'por_confirmar' | 'pendiente' | 'listo' | 'entregado' | 'cancelado';
     origen: 'publico' | 'mostrador';
     items: Array<[string, number]>;
     creadoEn: Date;
     nota?: string;
-    usuarioId: string;
+    usuarioId: string | null;
   },
 ) {
   let total = 0;
@@ -251,7 +266,7 @@ async function crearPedidoSeed(
       origen: 'pedido',
       descripcion: `Pedido ${datos.codigo} · ${datos.clienteNombre}`,
       items: lineas.map((l) => ({ producto_id: l.producto.id, cantidad: l.cantidad })),
-      creadoEn: instanteBogota(datos.fechaRecogida, '08:25'),
+      creadoEn: instanteBogotaSeed(datos.fechaRecogida, '08:25'),
     });
     ventaId = venta.id;
     await auditar(q, actorPedido, {
@@ -283,7 +298,7 @@ async function crearPedidoSeed(
       ventaId,
       datos.usuarioId,
       datos.creadoEn,
-      entregado ? instanteBogota(datos.fechaRecogida, '08:25') : null,
+      entregado ? instanteBogotaSeed(datos.fechaRecogida, '08:25') : null,
     ],
   );
   for (const l of lineas) {
@@ -338,7 +353,7 @@ async function crearEncargoSeed(
       datos.costo,
       'pendiente',
       datos.usuarioId,
-      instanteBogota(datos.fechaCreacion, '10:15'),
+      instanteBogotaSeed(datos.fechaCreacion, '10:15'),
     ],
   );
   let ventaAbonoId: string | null = null;
@@ -352,7 +367,7 @@ async function crearEncargoSeed(
       referenciaId: enc.id,
       descripcion: `Abono de encargo: ${datos.descripcion}`,
       monto: datos.abono,
-      creadoEn: instanteBogota(datos.fechaCreacion, '10:15'),
+      creadoEn: instanteBogotaSeed(datos.fechaCreacion, '10:15'),
     });
     ventaAbonoId = venta.id;
   }
@@ -371,11 +386,11 @@ async function crearEncargoSeed(
         referenciaId: enc.id,
         descripcion: `Saldo de encargo: ${datos.descripcion}`,
         monto: saldo,
-        creadoEn: instanteBogota(datos.fechaEntrega, '13:50'),
+        creadoEn: instanteBogotaSeed(datos.fechaEntrega, '13:50'),
       });
       ventaSaldoId = venta.id;
     }
-    entregadoEn = instanteBogota(datos.fechaEntrega, '13:50');
+    entregadoEn = instanteBogotaSeed(datos.fechaEntrega, '13:50');
     estado = 'entregado';
   }
   await q.query(
@@ -482,7 +497,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
   const lunes = lunesDe(hoy);
   const mesInicio = inicioMes(periodo);
   const cuentaId = 'c_01H';
-  const creadaEn = instanteBogota(`${desplazarPeriodo(periodo, -4)}-05`, '10:00');
+  const creadaEn = instanteBogotaSeed(`${desplazarPeriodo(periodo, -4)}-05`, '10:00');
 
   const ownerId = await crearCuentaYPropietario(tx, admin, {
     id: cuentaId,
@@ -509,6 +524,12 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
   });
   const actOwner = actor(ownerId, cuentaId, 'María Restrepo', 'dueno');
   const actHelper = actor(helperId, cuentaId, 'Juan Camilo Pérez', 'ayudante');
+
+  // Pedidos por enlace público activos para la demo.
+  await tx.query(
+    `UPDATE configuracion_cuenta SET whatsapp_pedidos = $2, pedidos_remotos_activo = true WHERE cuenta_id = $1`,
+    [cuentaId, '573001234567'],
+  );
 
   const insumos = await insertarInsumos(tx, cuentaId, [
     { nombre: 'Almidón de yuca', unidad: 'g', precioNatural: 5200 },
@@ -768,7 +789,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
   // ---------- Cambio de precio del Roscón (corrección de margen) ----------
   const roscon = productos.get('Roscón')!;
   const fechaCambio = sumarDias(mesInicio, Math.max(0, Math.min(4, diferenciaDias(hoy, mesInicio))));
-  const cambioEn = instanteBogota(fechaCambio, '06:00');
+  const cambioEn = instanteBogotaSeed(fechaCambio, '06:00');
   const margenAnterior = 1200 - roscon.costo;
   const margenNuevo = 1600 - roscon.costo;
   const [cambio] = await tx.query(
@@ -853,18 +874,18 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
   const [fiado1] = await tx.query(
     `INSERT INTO fiados (cuenta_id, cliente_nombre, whatsapp, monto, fecha, estado, nota, registrado_por, creado_en)
      VALUES ($1,'Doña Rosa Elvira','573105551234',12000,$2,'pendiente','Pandebonos y buñuelos para la tienda',$3,$4) RETURNING id`,
-    [cuentaId, sumarDias(hoy, -3), helperId, instanteBogota(sumarDias(hoy, -3), '11:30')],
+    [cuentaId, sumarDias(hoy, -3), helperId, instanteBogotaSeed(sumarDias(hoy, -3), '11:30')],
   );
   const [fiado2] = await tx.query(
     `INSERT INTO fiados (cuenta_id, cliente_nombre, whatsapp, monto, fecha, estado, nota, registrado_por, creado_en)
      VALUES ($1,'Tienda La Esperanza','573204445566',25000,$2,'pendiente','Encargo de mogollas',$3,$4) RETURNING id`,
-    [cuentaId, sumarDias(hoy, -5), ownerId, instanteBogota(sumarDias(hoy, -5), '10:00')],
+    [cuentaId, sumarDias(hoy, -5), ownerId, instanteBogotaSeed(sumarDias(hoy, -5), '10:00')],
   );
   const fechaAbono2 = sumarDias(hoy, -2);
   const [abono2] = await tx.query(
     `INSERT INTO fiado_abonos (cuenta_id, fiado_id, monto, medio_pago, fecha, registrado_por, creado_en)
      VALUES ($1,$2,10000,'efectivo',$3,$4,$5) RETURNING id`,
-    [cuentaId, fiado2.id, fechaAbono2, helperId, instanteBogota(fechaAbono2, '17:20')],
+    [cuentaId, fiado2.id, fechaAbono2, helperId, instanteBogotaSeed(fechaAbono2, '17:20')],
   );
   const ventaAbono2 = await crearVenta(tx, {
     cuentaId,
@@ -875,20 +896,20 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
     referenciaId: abono2.id,
     descripcion: 'Abono de fiado: Tienda La Esperanza',
     monto: 10000,
-    creadoEn: instanteBogota(fechaAbono2, '17:20'),
+    creadoEn: instanteBogotaSeed(fechaAbono2, '17:20'),
   });
   await tx.query('UPDATE fiado_abonos SET venta_id = $3 WHERE cuenta_id = $1 AND id = $2', [cuentaId, abono2.id, ventaAbono2.id]);
   const fechaFiado3 = sumarDias(lunes, -7);
   const [fiado3] = await tx.query(
     `INSERT INTO fiados (cuenta_id, cliente_nombre, whatsapp, monto, fecha, estado, nota, registrado_por, creado_en)
      VALUES ($1,'Marta Gómez','573001234567',18000,$2,'pagado','Pedido para reunión familiar',$3,$4) RETURNING id`,
-    [cuentaId, fechaFiado3, ownerId, instanteBogota(fechaFiado3, '09:30')],
+    [cuentaId, fechaFiado3, ownerId, instanteBogotaSeed(fechaFiado3, '09:30')],
   );
   const fechaAbono3 = sumarDias(lunes, -3);
   const [abono3] = await tx.query(
     `INSERT INTO fiado_abonos (cuenta_id, fiado_id, monto, medio_pago, fecha, registrado_por, creado_en)
      VALUES ($1,$2,18000,'nequi',$3,$4,$5) RETURNING id`,
-    [cuentaId, fiado3.id, fechaAbono3, ownerId, instanteBogota(fechaAbono3, '12:10')],
+    [cuentaId, fiado3.id, fechaAbono3, ownerId, instanteBogotaSeed(fechaAbono3, '12:10')],
   );
   const ventaAbono3 = await crearVenta(tx, {
     cuentaId,
@@ -899,7 +920,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
     referenciaId: abono3.id,
     descripcion: 'Pago completo de fiado: Marta Gómez',
     monto: 18000,
-    creadoEn: instanteBogota(fechaAbono3, '12:10'),
+    creadoEn: instanteBogotaSeed(fechaAbono3, '12:10'),
   });
   await tx.query('UPDATE fiado_abonos SET venta_id = $3 WHERE cuenta_id = $1 AND id = $2', [cuentaId, abono3.id, ventaAbono3.id]);
   await auditar(tx, actHelper, {
@@ -912,7 +933,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
 
   // ---------- Campaña de sobrantes (en el mes) ----------
   const fechaCampana = hoy > mesInicio ? sumarDias(hoy, -1) : hoy;
-  const campanaEn = instanteBogota(fechaCampana, '16:30');
+  const campanaEn = instanteBogotaSeed(fechaCampana, '16:30');
   const precioPromoUnidad = 5500 / 5; // 5 pandebonos por $5.500
   const [campana] = await tx.query(
     `INSERT INTO campanas (cuenta_id, producto_id, texto, unidades_ofrecidas, cupos, cantidad_por_paquete, precio_paquete,
@@ -933,7 +954,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
     await tx.query(
       `INSERT INTO campana_destinatarios (cuenta_id, campana_id, cliente_id, ya_enviado, enviado_en)
        VALUES ($1,$2,$3,$4,$5)`,
-      [cuentaId, campana.id, destinatariosCampana[i], enviado, enviado ? instanteBogota(fechaCampana, '16:45') : null],
+      [cuentaId, campana.id, destinatariosCampana[i], enviado, enviado ? instanteBogotaSeed(fechaCampana, '16:45') : null],
     );
   }
   await auditar(tx, actOwner, {
@@ -945,7 +966,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
   });
 
   // ---------- Pedidos para recoger ----------
-  const entregado1En = instanteBogota(hoy, '08:05');
+  const entregado1En = instanteBogotaSeed(hoy, '08:05');
   await crearPedidoSeed(tx, actOwner, productos, {
     codigo: 'P-1041',
     clienteNombre: 'Andrés Gómez',
@@ -961,7 +982,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
       ['Buñuelo', 3],
       ['Gaseosa personal', 2],
     ],
-    creadoEn: instanteBogota(hoy, '07:50'),
+    creadoEn: instanteBogotaSeed(hoy, '07:50'),
     usuarioId: ownerId,
   });
   void entregado1En;
@@ -980,7 +1001,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
       ['Pandebono', 12],
       ['Almojábana', 4],
     ],
-    creadoEn: instanteBogota(fechaPedidoEntregado2, '08:40'),
+    creadoEn: instanteBogotaSeed(fechaPedidoEntregado2, '08:40'),
     usuarioId: helperId,
   });
   const hoyHora = new Date();
@@ -1000,7 +1021,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
       ['Almojábana', 2],
       ['Gaseosa personal', 1],
     ],
-    creadoEn: instanteBogota(hoy, '08:15'),
+    creadoEn: instanteBogotaSeed(hoy, '08:15'),
     nota: 'El cliente dice que ya pagó por Nequi; verificar al entregar.',
     usuarioId: ownerId,
   });
@@ -1019,7 +1040,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
       ['Pastel de pollo', 2],
       ['Gaseosa personal', 2],
     ],
-    creadoEn: instanteBogota(hoy, '08:40'),
+    creadoEn: instanteBogotaSeed(hoy, '08:40'),
     usuarioId: ownerId,
   });
   await crearPedidoSeed(tx, actOwner, productos, {
@@ -1036,7 +1057,7 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
       ['Milhoja', 6],
       ['Roscón', 3],
     ],
-    creadoEn: instanteBogota(hoy, '09:05'),
+    creadoEn: instanteBogotaSeed(hoy, '09:05'),
     usuarioId: helperId,
   });
   await crearPedidoSeed(tx, actOwner, productos, {
@@ -1053,8 +1074,28 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
       ['Almojábana', 10],
       ['Pandebono', 10],
     ],
-    creadoEn: instanteBogota(hoy, '09:20'),
+    creadoEn: instanteBogotaSeed(hoy, '09:20'),
     usuarioId: ownerId,
+  });
+  // Pedido hecho desde el enlace público: entra como "Por confirmar".
+  await crearPedidoSeed(tx, actOwner, productos, {
+    codigo: 'P-1046',
+    clienteNombre: 'Natalia Ríos',
+    whatsapp: '573155550606',
+    fechaRecogida: hoy,
+    horaRecogida: '16:30',
+    pagoEstado: 'al_recoger',
+    medio: 'efectivo',
+    estado: 'por_confirmar',
+    origen: 'publico',
+    items: [
+      ['Pandebono', 6],
+      ['Almojábana', 2],
+      ['Gaseosa personal', 1],
+    ],
+    creadoEn: instanteBogotaSeed(hoy, '10:10'),
+    nota: 'Por favor confirmar si todavía tienen gaseosa personal.',
+    usuarioId: null,
   });
 
   // ---------- Clientes fijos B2B ----------
@@ -1132,12 +1173,12 @@ async function seedLaEspiga(db: BaseDatos, tx: Consultable, admin: ContextoAudit
       referenciaId: e.id,
       descripcion: `Entrega fija · ${e.cliente_nombre}`,
       items: items.map((i) => ({ producto_id: i.producto_id, cantidad: Number(i.cantidad) })),
-      creadoEn: instanteBogota(fecha, '06:15'),
+      creadoEn: instanteBogotaSeed(fecha, '06:15'),
     });
     await tx.query(
       `UPDATE entregas_b2b SET estado = 'entregada', pago_estado = 'pagada', venta_id = $3, entregado_en = $4, actualizado_en = now()
        WHERE cuenta_id = $1 AND id = $2`,
-      [cuentaId, e.id, venta.id, instanteBogota(fecha, '06:15')],
+      [cuentaId, e.id, venta.id, instanteBogotaSeed(fecha, '06:15')],
     );
     await auditar(tx, actOwner, {
       categoria: 'b2b',
@@ -1247,7 +1288,7 @@ async function seedElTrigal(tx: Consultable, admin: ContextoAuditor) {
   const periodo = periodoDe(hoy);
   const lunes = lunesDe(hoy);
   const cuentaId = 'c_02H';
-  const creadaEn = instanteBogota(`${desplazarPeriodo(periodo, -2)}-10`, '09:00');
+  const creadaEn = instanteBogotaSeed(`${desplazarPeriodo(periodo, -2)}-10`, '09:00');
 
   const ownerId = await crearCuentaYPropietario(tx, admin, {
     id: cuentaId,
@@ -1259,6 +1300,11 @@ async function seedElTrigal(tx: Consultable, admin: ContextoAuditor) {
     propietarioPassword: 'Panaderia2026!',
   });
   const actOwner = actor(ownerId, cuentaId, 'Carlos Muñoz', 'dueno');
+
+  await tx.query(
+    `UPDATE configuracion_cuenta SET whatsapp_pedidos = $2, pedidos_remotos_activo = true WHERE cuenta_id = $1`,
+    [cuentaId, '573101234567'],
+  );
 
   const insumos = await insertarInsumos(tx, cuentaId, [
     { nombre: 'Harina de trigo', unidad: 'g', precioNatural: 4600 },
@@ -1374,7 +1420,7 @@ async function seedElTrigal(tx: Consultable, admin: ContextoAuditor) {
       ['Pan aliñado', 6],
       ['Roscón', 2],
     ],
-    creadoEn: instanteBogota(hoy, '09:00'),
+    creadoEn: instanteBogotaSeed(hoy, '09:00'),
     usuarioId: ownerId,
   });
 

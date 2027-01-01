@@ -13,11 +13,12 @@ import {
   Save,
   Users,
 } from 'lucide-react';
-import { api, mensajeError, urlBaja } from '../../lib/api';
+import { api, mensajeError, urlBaja, urlPedidosPanaderia } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { fechaHoraBogota } from '../../lib/fechas';
 import { copiarTexto, useTitulo } from '../../lib/hooks';
 import { enlaceWhatsapp, pesos, mostrarWhatsapp } from '../../lib/formato';
-import type { DetalleCampana } from '../../lib/tipos';
+import type { ConfigCuenta, DetalleCampana } from '../../lib/tipos';
 import {
   Alerta,
   Badge,
@@ -62,6 +63,11 @@ export function PaginaPromocionDetalle() {
 function ContenidoCampana({ data }: { data: DetalleCampana }) {
   const toast = useToast();
   const qc = useQueryClient();
+  const { usuario } = useAuth();
+  const config = useQuery({
+    queryKey: ['config'],
+    queryFn: () => api.get<{ config: ConfigCuenta }>('/app/config'),
+  });
   const { campana, destinatarios, costo_unitario: costo, utilidad_sobrante } = data;
   const [unidades, setUnidades] = useState(String(campana.unidades_vendidas));
   const [guardandoUnidades, setGuardandoUnidades] = useState(false);
@@ -71,9 +77,20 @@ function ContenidoCampana({ data }: { data: DetalleCampana }) {
   const utilidadViva = nUnidades * (campana.precio_promocional_unidad - costo);
   const progreso = data.total_destinatarios > 0 ? (data.enviados / data.total_destinatarios) * 100 : 0;
   const todosEnviados = data.total_destinatarios > 0 && data.enviados === data.total_destinatarios;
+  const cuentaId = usuario?.cuenta?.id ?? '';
+  const pedidosActivos = Boolean(
+    config.data?.config.pedidos_remotos_activo && config.data?.config.whatsapp_pedidos,
+  );
+  const enlacePedidos = cuentaId ? urlPedidosPanaderia(cuentaId) : '';
 
-  const mensajePara = (d: (typeof destinatarios)[number]) =>
-    `${campana.texto}\n\nPara no recibir más promociones, entra aquí: ${urlBaja(d.token_baja)}`;
+  const mensajePara = (d: (typeof destinatarios)[number]) => {
+    const partes = [campana.texto];
+    if (pedidosActivos && enlacePedidos) {
+      partes.push(`¿Quieres apartar productos para recoger? Pide aquí: ${enlacePedidos}`);
+    }
+    partes.push(`Para no recibir más promociones, entra aquí: ${urlBaja(d.token_baja)}`);
+    return partes.join('\n\n');
+  };
 
   const guardarUnidades = async () => {
     if (!Number.isInteger(Number(unidades)) || Number(unidades) < 0) {
@@ -191,8 +208,21 @@ function ContenidoCampana({ data }: { data: DetalleCampana }) {
           </div>
           <div className="mensaje-previa">{campana.texto}</div>
           <p className="mas-pequeno texto-2 mt-8">
-            A cada mensaje se le agrega automáticamente un enlace personal para darse de baja:{' '}
-            <code>/baja/…</code>. El enlace es distinto para cada cliente.
+            A cada mensaje se le agrega automáticamente un enlace personal para darse de baja (<code>/baja/…</code>,
+            distinto para cada cliente).
+            {pedidosActivos ? (
+              <>
+                {' '}
+                Antes de ese enlace también se agrega tu enlace de pedidos para recoger (<code>/p/…</code>), para que
+                quien quiera apartar productos lo haga por ahí.
+              </>
+            ) : (
+              <>
+                {' '}
+                Si activas los pedidos por enlace en <Link to="/app/ajustes">Ajustes</Link>, también se agregará tu
+                enlace de pedidos para recoger antes del enlace de baja.
+              </>
+            )}
           </p>
           <Alerta tipo="info" icono={Info}>
             La aplicación no envía mensajes automáticamente. Al pulsar “Enviar por WhatsApp” se abre tu WhatsApp con el
@@ -333,7 +363,7 @@ function ContenidoCampana({ data }: { data: DetalleCampana }) {
                       </div>
                       <details style={{ marginTop: 6 }}>
                         <summary className="mas-pequeno texto-marca" style={{ cursor: 'pointer', fontWeight: 600 }}>
-                          Ver mensaje con su enlace de baja
+                          Ver mensaje completo
                         </summary>
                         <div className="mensaje-previa" style={{ marginTop: 6, fontSize: '0.84rem' }}>
                           {mensaje}

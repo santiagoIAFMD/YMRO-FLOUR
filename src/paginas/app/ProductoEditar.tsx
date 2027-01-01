@@ -427,6 +427,7 @@ function FormularioProducto({
                           onCambiar={(v) => cambiarCantidad(l.key, v)}
                           placeholder="0"
                           sufijo={ins ? etiquetaUnidadCorta(ins.unidad_base) : ''}
+                          miles={false}
                           inputMode="decimal"
                           aria-label={`Cantidad de ${ins?.nombre ?? 'insumo'}`}
                         />

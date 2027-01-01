@@ -150,6 +150,15 @@ function TabPromociones({ cuentaId, nombrePanaderia }: { cuentaId: string; nombr
             Te escribiremos solo cuando tengamos sobrantes con precio especial. Cada mensaje trae un enlace para darte de
             baja cuando quieras.
           </p>
+          <div
+            className="columna gap-8"
+            style={{ alignItems: 'center', width: '100%', maxWidth: 360, marginTop: 4 }}
+          >
+            <span className="mas-pequeno texto-2">¿Quieres apartar productos para recoger?</span>
+            <Link to={`/p/${cuentaId}`} className="btn btn-primario btn-bloque">
+              Pide aquí para recoger
+            </Link>
+          </div>
           <Boton variante="secundario" onClick={() => setListo(null)}>
             Registrar otro número
           </Boton>

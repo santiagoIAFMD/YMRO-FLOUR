@@ -43,6 +43,7 @@ interface InicioRespuesta {
   meta: MetaSemana | null;
   pedidos_en_cola: {
     total: number;
+    por_confirmar: number;
     items: Array<{
       id: string;
       codigo: string;
@@ -222,6 +223,9 @@ export function PaginaInicio() {
             <h3>
               <ShoppingBag size={19} aria-hidden /> Pedidos en cola
               {data.pedidos_en_cola.total > 0 && <Badge tipo="marca">{data.pedidos_en_cola.total}</Badge>}
+              {data.pedidos_en_cola.por_confirmar > 0 && (
+                <Badge tipo="aviso">{data.pedidos_en_cola.por_confirmar} por confirmar</Badge>
+              )}
             </h3>
             <Link to="/app/pedidos" className="enlace-boton">
               Ver todos
@@ -238,7 +242,11 @@ export function PaginaInicio() {
                   <div className="crecer">
                     <div className="flex gap-8 envolver">
                       <span className="pedido-codigo">{p.codigo}</span>
-                      <Badge tipo={p.estado === 'listo' ? 'ok' : 'aviso'}>{p.estado === 'listo' ? 'Listo' : 'Pendiente'}</Badge>
+                      <Badge
+                        tipo={p.estado === 'por_confirmar' ? 'marca' : p.estado === 'listo' ? 'ok' : 'aviso'}
+                      >
+                        {p.estado === 'por_confirmar' ? 'Por confirmar' : p.estado === 'listo' ? 'Listo' : 'Pendiente'}
+                      </Badge>
                     </div>
                     <div className="lista-sub">
                       {p.cliente_nombre} · {fechaCortaConHoy(p.fecha_recogida)}

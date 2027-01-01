@@ -45,6 +45,17 @@ export async function crearBasePglite(opciones: OpcionesPglite = {}): Promise<Ba
   // Bases locales creadas antes de la migración a Amplify Gen 3 tenían `cognito_sub`.
   // Se agrega la columna nueva sin borrar datos para que la demo local siga funcionando.
   await pg.exec('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS auth_user_id text UNIQUE');
+  // Fase 1 de pedidos remotos: configuración del enlace público y estado 'por_confirmar'.
+  // Refleja migrations/20261231120000_pedidos_remotos_fase1.sql sobre bases ya creadas.
+  await pg.exec(`
+    ALTER TABLE configuracion_cuenta ADD COLUMN IF NOT EXISTS whatsapp_pedidos text;
+    ALTER TABLE configuracion_cuenta
+      ADD COLUMN IF NOT EXISTS pedidos_remotos_activo boolean NOT NULL DEFAULT false;
+    ALTER TABLE pedidos DROP CONSTRAINT IF EXISTS pedidos_estado_check;
+    ALTER TABLE pedidos
+      ADD CONSTRAINT pedidos_estado_check
+      CHECK (estado IN ('por_confirmar', 'pendiente', 'listo', 'entregado', 'cancelado'));
+  `);
 
   const q: Consultable = {
     async query<T = Registro>(texto: string, params?: unknown[]): Promise<T[]> {

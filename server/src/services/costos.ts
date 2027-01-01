@@ -5,6 +5,8 @@ export interface ConfigCuenta {
   cuenta_id: string;
   margen_minimo_porcentaje: number;
   limite_campanas_dia: number;
+  whatsapp_pedidos: string | null;
+  pedidos_remotos_activo: boolean;
   porcentaje_cargo_variable: number;
   tope_cargo_variable_cop: number;
   mantenimiento_cop: number;
@@ -36,8 +38,8 @@ export type UnidadBase = (typeof UNIDADES_BASE)[number];
 export async function obtenerConfig(q: Consultable, cuentaId: string): Promise<ConfigCuenta> {
   await q.query('INSERT INTO configuracion_cuenta (cuenta_id) VALUES ($1) ON CONFLICT (cuenta_id) DO NOTHING', [cuentaId]);
   const [fila] = await q.query(
-    `SELECT cuenta_id, margen_minimo_porcentaje, limite_campanas_dia, porcentaje_cargo_variable,
-            tope_cargo_variable_cop, mantenimiento_cop
+    `SELECT cuenta_id, margen_minimo_porcentaje, limite_campanas_dia, whatsapp_pedidos, pedidos_remotos_activo,
+            porcentaje_cargo_variable, tope_cargo_variable_cop, mantenimiento_cop
      FROM configuracion_cuenta WHERE cuenta_id = $1`,
     [cuentaId],
   );
@@ -46,6 +48,8 @@ export async function obtenerConfig(q: Consultable, cuentaId: string): Promise<C
     cuenta_id: fila.cuenta_id,
     margen_minimo_porcentaje: aNumero(fila.margen_minimo_porcentaje),
     limite_campanas_dia: aNumero(fila.limite_campanas_dia),
+    whatsapp_pedidos: fila.whatsapp_pedidos ?? null,
+    pedidos_remotos_activo: Boolean(fila.pedidos_remotos_activo),
     porcentaje_cargo_variable: aNumero(fila.porcentaje_cargo_variable),
     tope_cargo_variable_cop: aNumero(fila.tope_cargo_variable_cop),
     mantenimiento_cop: aNumero(fila.mantenimiento_cop),

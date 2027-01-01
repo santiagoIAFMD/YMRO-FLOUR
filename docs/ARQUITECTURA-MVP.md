@@ -6,7 +6,7 @@
 
 - **Producto:** YMRO-FLOUR, una sola aplicación web responsive para panaderías de barrio en Colombia.
 - **Escala:** 2 panaderías en operación normal; máximo esperado 6–10. No se diseña para cientos de cuentas ni para una base por panadería.
-- **URL:** la URL de AWS Amplify (`https://ymro-flouur.amplify.app`). No hay dominio propio. El QR y los enlaces públicos usan `https://<url-de-amplify>/r/{cuenta_id}`.
+- **URL:** la URL de AWS Amplify (`https://ymro-flouur.amplify.app`). No hay dominio propio. El QR de promociones usa `https://<url-de-amplify>/r/{cuenta_id}` y el enlace público de pedidos usa `https://<url-de-amplify>/p/{cuenta_id}` (son dos enlaces distintos).
 - **Stack:** Astro 7 en modo servidor (`output: "server"`) con el adaptador oficial `@aws-amplifygen3/adapter-astro` + islas React 19 (React Router 7, TanStack Query) como frontend; API REST en Express 5 + TypeScript montada en la misma ruta SSR `/api/*`; autenticación con Better Auth del backend de Amplify Gen 3 (respaldo `scrypt` local) y sesión propia por cookie; PostgreSQL para datos. En desarrollo local corre con PGlite (PostgreSQL en WebAssembly) para no exigir Docker ni credenciales de AWS; en AWS usa el PostgreSQL gestionado de Gen 3 a través de `@aws-amplifygen3/db-js` y `pg`.
 - **Zona horaria:** `America/Bogota`. Las fechas de negocio se guardan como `date` (AAAA-MM-DD) calculado en Bogotá. Los instantes se guardan como `timestamptz`.
 - **Aislamiento:** toda tabla de negocio tiene `cuenta_id NOT NULL`. El servidor obtiene la cuenta desde la sesión (usuario de `sesiones_locales` identificado por la cookie `ymro_session`), nunca desde el cuerpo, query o parámetros del cliente.
@@ -35,7 +35,7 @@ Convenciones:
 | Tabla | Campos principales | cuenta_id |
 |---|---|---|
 | `cuentas` | `id` (PK, el `cuenta_id`), `nombre`, `ciudad`, `estado` (`activa`/`pausada`/`eliminada`), `creada_en`, `actualizada_en`, `eliminada_en` | Es el propio `cuenta_id` |
-| `configuracion_cuenta` | `cuenta_id` (PK/FK), `margen_minimo_porcentaje` (30), `limite_campanas_dia` (1), `porcentaje_cargo_variable` (20), `tope_cargo_variable_cop` (200000), `mantenimiento_cop` (250000), `actualizado_en` | PK |
+| `configuracion_cuenta` | `cuenta_id` (PK/FK), `margen_minimo_porcentaje` (30), `limite_campanas_dia` (1), `whatsapp_pedidos` (nulo; número normalizado `57…` donde se reciben pedidos), `pedidos_remotos_activo` (bool, `false`), `porcentaje_cargo_variable` (20), `tope_cargo_variable_cop` (200000), `mantenimiento_cop` (250000), `actualizado_en` | PK |
 | `usuarios` | `id`, `cuenta_id` (nulo solo para superadmin), `auth_user_id` (id en Better Auth, único, opcional), `email`, `nombre`, `rol` (`superadmin`/`dueno`/`ayudante`), `activo`, `creado_en` | Nulo solo en superadmin |
 | `credenciales_locales` ▲ | `usuario_id` (PK/FK), `password_hash` (scrypt) | Ambos modos: fuente única en local, respaldo/aprovisionamiento en Gen 3 |
 | `sesiones_locales` ▲ | `token_hash` (PK), `usuario_id`, `expira_en` | Ambos modos: sesión de la app emitida por el servidor |
@@ -80,6 +80,9 @@ El costo no se guarda en `productos`: se recalcula con el precio vigente de los 
 - Un fiado se crea como cuenta por cobrar. Cada abono genera una `venta` de origen `fiado_pago` y un registro en `fiado_abonos`; cuando el saldo llega a cero, el fiado pasa a `pagado`.
 - Los pedidos para recoger, entregas B2B y saldos de encargos generan su `venta` al entregarse. El abono de un encargo genera una `venta` de origen `encargo_abono` al crearse.
 - Al registrar un gasto, el servidor calcula el disponible de la semana antes del gasto. Si el gasto supera ese disponible, responde con una **alerta suave** (no bloquea): “Este gasto supera lo disponible de la semana…”.
+- **Registro ágil de venta (caja):** `GET /api/app/caja/productos-venta` devuelve los productos activos de la cuenta (id, nombre, categoría, precio), agrupados por categoría en pantalla. La venta se arma en dos pasos: productos o solo monto → **Confirmar** → **Cobrar venta** (medio de pago, monto recibido opcional para calcular el cambio, fecha y nota) → **Registrar venta**. Los montos se muestran con separador de miles (`5.000`) y se envían como número. La opción “Dejar abierta para varias ventas” se guarda en `localStorage` (`ymro_venta_seguir_abierta`).
+- **Validaciones de venta:** la fecha de una venta de caja solo puede ser **hoy** en Bogotá (pasada o futura se rechaza); monto entre 1 y 999.999.999; descripción opcional de 4 a 100 caracteres (si falta se guarda “Venta sin detalle”); nota opcional de 3 a 200 caracteres; entre 1 y 60 productos por venta y cantidades de 1 a 999. La nota del fiado también es opcional de 3 a 200 caracteres.
+- **Estadísticas del dueño (`GET /api/app/estadisticas?vista=dia|semana|mes&fecha=AAAA-MM-DD`):** `ingresos` = suma de `ventas.total` del periodo; `gastos` = suma de `gastos.monto`; `utilidad` = `ingresos − gastos` (puede ser negativa, `en_rojo`). Vista `dia` = esa fecha; `semana` = lunes a domingo; `mes` = mes calendario. Devuelve además `ventas_registradas`, `gastos_registrados`, `ticket_promedio`, `ventas_por_dia`, `ventas_por_medio` (4 medios) y `gastos_por_categoria` (5 categorías). Solo rol `dueno` (`requiereDueno`); el ayudante recibe 403. No es la “Utilidad atribuible” del acuerdo (sección 2.7), que se calcula aparte.
 
 ### 2.4 Clientes, consentimiento y campañas
 
@@ -93,8 +96,8 @@ El costo no se guarda en `productos`: se recalcula con el precio vigente de los 
 
 - El formulario público solo crea clientes con `acepta_promociones = true`; la fecha de consentimiento la pone el servidor.
 - La baja se hace con un enlace único `/baja/{token_baja}` o manualmente desde la panadería. Nunca se incluyen clientes sin consentimiento ni dados de baja.
-- El sistema **no envía mensajes**: guarda la plantilla y, por cada destinatario, el frontend arma el enlace `https://wa.me/57...?text=...` con el mensaje personalizado y el enlace de baja. El panadero abre el chat y pulsa Enviar; luego marca manualmente “Ya envié”.
-- `{nombre}` se reemplaza por el primer nombre del cliente. El enlace de baja se agrega siempre al final del mensaje.
+- El sistema **no envía mensajes**: guarda la plantilla y, por cada destinatario, el frontend arma el enlace `https://wa.me/57...?text=...` con el mensaje personalizado, el enlace de baja y —si los pedidos por enlace están activos— el enlace de pedidos. El panadero abre el chat y pulsa Enviar; luego marca manualmente “Ya envié”.
+- `{nombre}` se reemplaza por el primer nombre del cliente. El enlace de baja (`/baja/{token}`) se agrega siempre al final del mensaje. Antes de ese enlace, si `pedidos_remotos_activo = true` y hay `whatsapp_pedidos`, se agrega automáticamente: “¿Quieres apartar productos para recoger? Pide aquí: {url}/p/{cuenta_id}”. El enlace `/p/` también se comparte por otros medios (estados de WhatsApp, bio de redes, Google Maps, respuestas rápidas, recibo o bolsa con texto, y botones Copiar/Compartir en Clientes y Promociones); nunca se usa el QR de promociones para pedir.
 - Límite recomendado configurable (`limite_campanas_dia`, por defecto 1). Si ya se generó una campaña hoy, se muestra un aviso suave; no se bloquea. Si hay más de 10 destinatarios, se advierte que se abrirán muchos chats.
 - `precio_promocional_unidad = precio_paquete / cantidad_por_paquete`. La utilidad del sobrante es `unidades_vendidas × (precio_promocional_unidad − costo_unitario_actual)`.
 
@@ -102,7 +105,7 @@ El costo no se guarda en `productos`: se recalcula con el precio vigente de los 
 
 | Tabla | Campos principales | cuenta_id |
 |---|---|---|
-| `pedidos` | `id`, `cuenta_id`, `codigo` (`P-XXXX`), `cliente_nombre`, `cliente_whatsapp`, `fecha_recogida`, `hora_recogida`, `pago_estado` (`al_recoger`/`pagado`), `medio_pago`, `estado` (`pendiente`/`listo`/`entregado`/`cancelado`), `nota`, `total`, `origen` (`mostrador`; `publico` queda solo como valor histórico en datos viejos), `venta_id`, `creado_por`, `creado_en`, `actualizado_en`, `entregado_en`. Único `(cuenta_id, codigo)` | Sí |
+| `pedidos` | `id`, `cuenta_id`, `codigo` (`P-XXXX`), `cliente_nombre`, `cliente_whatsapp`, `fecha_recogida`, `hora_recogida`, `pago_estado` (`al_recoger`/`pagado`), `medio_pago`, `estado` (`por_confirmar`/`pendiente`/`listo`/`entregado`/`cancelado`), `nota`, `total`, `origen` (`mostrador`/`publico`), `venta_id`, `creado_por` (nulo en pedidos públicos), `creado_en`, `actualizado_en`, `entregado_en`. Único `(cuenta_id, codigo)` | Sí |
 | `pedido_items` | `id`, `cuenta_id`, `pedido_id`, `producto_id`, `nombre_producto`, `cantidad`, `precio_unitario`, `costo_unitario` | Sí |
 | `pedidos_b2b` | `id`, `cuenta_id`, `cliente_nombre`, `tipo` (`cafe`/`fonda`/`oficina`/`iglesia`/`otro`), `contacto`, `whatsapp`, `nota`, `dias_semana` (`smallint[]`, 1=lunes…7=domingo), `hora_entrega`, `activo`, `creado_por`, `creado_en`, `actualizado_en` | Sí |
 | `pedidos_b2b_items` | `id`, `cuenta_id`, `pedido_b2b_id`, `producto_id`, `cantidad`, `precio_unitario` | Sí |
@@ -112,7 +115,7 @@ El costo no se guarda en `productos`: se recalcula con el precio vigente de los 
 
 **Reglas:**
 
-- **Pedidos:** son pedidos internos de la panadería: el panadero los anota en el mostrador, por llamada o por WhatsApp desde `/app/pedidos`. El QR y la página pública `/r/{cuenta_id}` son solo para que los clientes se registren y reciban promociones; no muestran productos ni reciben pedidos. El servidor valida productos activos de esa cuenta y toma los precios de la base; nunca confía en precios del cliente. Al marcar `entregado`, si el pedido estaba “paga al recoger” se pide el medio de pago y se crea la venta (`origen = pedido`). Si ya estaba pagado, se usa el medio declarado. El pedido se puede marcar `listo`, `entregado` o `cancelado`.
+- **Pedidos (Fase 1 de pedidos remotos):** hay dos orígenes. `mostrador` es el pedido que anota la panadería (mostrador, llamada o WhatsApp) y entra directo como `pendiente`. `publico` es el que hace el cliente desde el enlace `/p/{cuenta_id}`: entra como `por_confirmar`, siempre con pago `al_recoger` y medio `efectivo`, sin cobro en línea. La panadería ve el pedido en `/app/pedidos` (pestaña “Por confirmar”, con el WhatsApp del cliente visible) y puede **Confirmar** (`por_confirmar` → `pendiente`; auditoría `pedido.confirmado`) o **Rechazar** (`por_confirmar` → `cancelado`; la nota queda con “Rechazado: …” y auditoría `pedido.rechazado`). Mientras esté `por_confirmar` no se puede marcar listo ni entregar. Al confirmar sigue la cola normal `pendiente` → `listo` → `entregado`; al entregar se crea la venta (`origen = pedido`) que suma a Caja. Si falta un producto (p. ej. una gaseosa personal), la panadería puede abrir el chat del cliente con un mensaje prearmado (“Escribir por WhatsApp”) para ofrecer cambio o quitar el ítem antes de confirmar o rechazar. También puede pausar los pedidos (`pedidos_remotos_activo = false`): el enlace muestra un aviso y no recibe pedidos nuevos, pero los existentes se conservan. El servidor valida productos **activos** de esa cuenta y calcula precios, subtotales y total con la base; ignora precios, total, estado, origen y medio de pago enviados por el cliente. El QR `/r/{cuenta_id}` no cambia: solo registra clientes para promociones y no muestra productos ni precios.
 - **B2B:** cada fila de `pedidos_b2b` es un cliente fijo con su pedido recurrente. Al consultar una semana, el servidor genera de forma idempotente las entregas que faltan según `dias_semana` (una entrega por plan y fecha). Si el plan se edita o pausa, se eliminan las entregas futuras aún `programada` y se regeneran al consultar. Marcar `entregada` crea la venta (`origen = b2b`) una sola vez. `pago_estado` es manual por entrega.
 - **Encargos:** el abono se registra como venta al crear el encargo; al entregar se registra el saldo (`valor − abono`) como venta (`origen = encargo`) si es mayor que cero. Un encargo con abono no se puede cancelar desde la app (evita descuadrar caja). Los recordatorios se calculan con la fecha de entrega y se muestran en Inicio y en Encargos.
 
@@ -154,7 +157,8 @@ Para un periodo mensual (`YYYY-MM`, fechas en Bogotá):
 | Ruta | Pantalla | Qué hace |
 |---|---|---|
 | `/login` | Ingreso | Email y contraseña. En modo local muestra accesos de demostración. |
-| `/r/:cuentaId` | Registro para promociones | Un solo formulario: nombre, WhatsApp y casilla obligatoria de consentimiento para recibir promociones de la panadería. No muestra productos, precios ni pedidos; no muestra el nombre de la panadería en la URL. |
+| `/r/:cuentaId` | Registro para promociones | Un solo formulario: nombre, WhatsApp y casilla obligatoria de consentimiento para recibir promociones de la panadería. No muestra productos, precios ni pedidos; al terminar el registro ofrece el enlace “Pide aquí para recoger”. |
+| `/p/:cuentaId` | Pedidos para recoger | Catálogo de esa panadería con fotos genéricas y precios, carrito con cantidades, fecha de recogida obligatoria (hoy a 7 días), hora estimada opcional, nombre, WhatsApp y nota. El pedido entra como “Por confirmar” y se paga al recoger; después de enviarlo, el cliente puede abrir “Enviar pedido por WhatsApp” con el resumen prearmado al número configurado. Si la panadería pausó los pedidos, muestra un aviso amable. |
 | `/baja/:token` | Baja de promociones | Confirma la baja con un clic usando el enlace personal del mensaje. |
 
 ### Superadmin
@@ -169,12 +173,13 @@ Para un periodo mensual (`YYYY-MM`, fechas en Bogotá):
 | Ruta | Pantalla | Qué hace |
 |---|---|---|
 | `/app` | Inicio | Saludo, plata de la semana (con chulito en Disponible y alerta en Faltante), gráfica por día con detalle al tocar/hacer clic, meta, pedidos/encargos (con estados Atrasado/Hoy/Próximo y semáforo) y entregas B2B de hoy, alertas de margen y utilidad atribuible del mes. |
-| `/app/caja` | Caja de la semana | Semana navegable, vendido/gastado/disponible/fiados, ventas por medio de pago, movimientos, registrar venta y gasto, fiados y abonos, exportar Excel (CSV) y corte PDF. |
-| `/app/pedidos` | Pedidos para recoger | Cola de pedidos internos anotados en mostrador, llamada o WhatsApp (pendiente, listo, entregado), pago al recoger o ya pagó, nuevo pedido de mostrador, entrega y cobro. |
+| `/app/caja` | Caja de la semana | Semana navegable, vendido/gastado/disponible/fiados, ventas por medio de pago, movimientos, registrar venta (botón principal grande; venta ágil en dos pasos con catálogo completo, buscador con sugerencias por prefijo y X para limpiar, cantidades editables, cálculo de cambio, opción de dejar la ventana abierta y fecha solo de hoy) y gasto, fiados y abonos, exportar Excel (CSV) y corte PDF. El dueño ve el enlace a Estadísticas. |
+| `/app/estadisticas` | Estadísticas (solo dueño) | Ingresos, gastos y utilidad (ingresos − gastos) de un día específico, una semana o un mes, con navegación de fechas sin futuro, ticket promedio, resumen del día o gráfica día por día, detalle por medio de pago y categoría de gasto, y enlace a Utilidad atribuible. |
+| `/app/pedidos` | Pedidos para recoger | Pestañas En cola, Por confirmar, Pendientes, Listos, Entregados, Cancelados y Todos. Los pedidos del enlace público entran como “Por confirmar” (con insignia “Pedido por enlace”, WhatsApp del cliente y botón “Escribir por WhatsApp” con mensaje prearmado): se confirman, se rechazan o, si hay faltantes, se escribe al cliente antes de decidir. Los de mostrador, llamada o WhatsApp entran directo a la cola (pendiente → listo → entregado). Pago al recoger o ya pagó, nuevo pedido de mostrador, entrega y cobro. |
 | `/app/encargos` | Encargos | Tortas, roscones y otros: fecha de entrega, abono, saldo, recordatorios, estados y entrega. |
 | `/app/b2b` | Clientes fijos | Planes recurrentes por día/hora y lista de entregas de la semana con estado de pago. |
-| `/app/clientes` | Clientes del barrio | QR y URL de la cuenta, lista de clientes con consentimiento, búsqueda, baja/reactivación manual. |
-| `/app/promociones` | Promociones de sobrante | Historial, límite diario recomendado y asistente: mensaje → destinatarios → enlaces wa.me. |
+| `/app/clientes` | Clientes del barrio | QR y URL de registro para promociones (`/r/`), enlace aparte de pedidos (`/p/`) con botones Copiar y Compartir, lista de clientes con consentimiento, búsqueda, baja/reactivación manual. |
+| `/app/promociones` | Promociones de sobrante | Historial, límite diario recomendado, enlace de pedidos `/p/` con Copiar/Compartir y asistente: mensaje → destinatarios → enlaces wa.me (con el enlace de pedidos antes del de baja si están activos). |
 | `/app/promociones/:id` | Detalle de campaña | Enlaces por cliente, check manual “Ya envié”, avisos por volumen y cierre de sobrante con unidades vendidas. |
 | `/app/costos` | Costos y precios | Productos con costo, precio, margen $ y %, alertas; insumos con precio por kilo/litro/unidad. |
 | `/app/costos/producto/:id` | Editar producto | Receta por gramos/ml/unidades, gas/horno, precio, margen en vivo, motivo de cambio de precio. |
@@ -231,18 +236,20 @@ VALUES ($1, $2, $3, $4, $5, $6) RETURNING *;
 - Los reportes agregados (`margen`, `utilidad`, `caja`, `inicio`, `cobro`) filtran por `cuenta_id = $1` en cada subconsulta.
 - Las operaciones que tocan varias tablas (entrega de pedido, abono de fiado, entrega B2B, alta de cuenta, generación de cobros) corren en una transacción.
 
-### 4.3 Endpoints públicos `/r/{cuenta_id}`
+### 4.3 Endpoints públicos `/r/{cuenta_id}` y `/p/{cuenta_id}`
 
-El `cuenta_id` de la URL identifica la panadería, pero el endpoint solo puede:
+El `cuenta_id` de la URL identifica la panadería, pero cada endpoint solo permite lo siguiente:
 
 | Método y ruta | Permitido | Campos expuestos / validados |
 |---|---|---|
-| `GET /api/public/cuentas/:cuentaId` | Leer datos mínimos de la cuenta | Solo `cuenta.id`, `cuenta.nombre`, `cuenta.activa`. Nada de productos, precios, costos, recetas, clientes, ventas, caja, campañas ni configuración. |
+| `GET /api/public/cuentas/:cuentaId` | Leer datos mínimos de la cuenta para el registro `/r/` | Solo `cuenta.id`, `cuenta.nombre`, `cuenta.activa`. Nada de productos, precios, costos, recetas, clientes, ventas, caja, campañas ni configuración. |
 | `POST /api/public/cuentas/:cuentaId/clientes` | Crear un cliente | Solo `nombre`, `whatsapp`, `acepta_promociones` (debe ser `true`). El servidor normaliza el teléfono, guarda `fecha_consentimiento = now()` y genera `token_baja`. No devuelve la lista ni datos de otros clientes. |
+| `GET /api/public/cuentas/:cuentaId/pedidos` | Leer el catálogo público de pedidos `/p/` | Solo si la cuenta está activa y `pedidos_remotos_activo` con `whatsapp_pedidos`: `cuenta` (id, nombre, activa), `pedidos_remotos_activo`, `whatsapp_pedidos`, `fecha_min` (hoy en Bogotá), `fecha_max` (hoy + 7 días) y `productos` activos con `id`, `nombre`, `categoria`, `precio_venta` y `foto` (`/fotos/{archivo}.jpg` genérica). Nunca costos, márgenes, recetas, insumos ni productos inactivos. Si está pausado devuelve `productos: []`. |
+| `POST /api/public/cuentas/:cuentaId/pedidos` | Crear un pedido público | Exige cuenta activa y pedidos activos (si no, 409). Valida `cliente_nombre` (2–80), `cliente_whatsapp` obligatorio (normalizado), `fecha_recogida` ISO entre hoy y hoy + 7 días, `hora_recogida` opcional `HH:MM` (si es hoy, debe ser futura), `nota` opcional (se recorta a 240) e `items` (1–120 entradas, producto activo de la cuenta, cantidad entera 1–99, máx. 30 distintos, máx. 200 unidades, total ≤ $1.500.000). El pedido se crea en una transacción como `por_confirmar`, `origen = publico`, `pago_estado = al_recoger`, `medio_pago = efectivo`, `creado_por = NULL`, con precios y costos congelados del servidor y auditoría `pedido.creado_publico`. Devuelve 201 con `pedido` (sin costos) y `whatsapp_pedidos`. Límites anti-abuso: 15 pedidos por IP cada 10 min (contador en memoria por instancia), 3 `por_confirmar` por WhatsApp y cuenta, y 30 `por_confirmar` por cuenta en 24 h. |
 | `GET /api/public/baja/:token` | Consultar el token de baja | Devuelve solo el nombre de la panadería y si ya está dado de baja. |
 | `POST /api/public/baja/:token` | Dar de baja | Marca `acepta_promociones = false` y `fecha_baja = now()`. No devuelve datos del cliente. |
 
-No existe endpoint público para crear pedidos: los pedidos se anotan con sesión desde `/app/pedidos`. Si la cuenta está pausada o eliminada, los endpoints públicos responden 404 con un mensaje genérico (“Esta panadería no está disponible por ahora”).
+El enlace `/r/{cuenta_id}` (QR) no consulta ni crea pedidos: solo muestra el nombre de la panadería y el formulario de registro para promociones. El catálogo y la creación de pedidos viven únicamente en `/p/{cuenta_id}`. Si la cuenta está pausada o eliminada, los endpoints públicos responden 404 con un mensaje genérico (“Esta panadería no está disponible por ahora”).
 
 ### 4.4 Matriz de permisos
 
@@ -252,7 +259,7 @@ No existe endpoint público para crear pedidos: los pedidos se anotan con sesió
 | Ver catálogo (sin costos) y clientes (sin campañas) | Sí | Sí | No |
 | Costos, recetas, insumos, cambiar precios, margen | Sí | No | No |
 | Campañas y baja/reactivación de clientes | Sí | No | No |
-| Utilidad atribuible, meta, cobro, equipo, auditoría | Sí | No | No |
+| Estadísticas, utilidad atribuible, meta, cobro, equipo, auditoría | Sí | No | No |
 | Cuentas, pausa/eliminación, costo de infraestructura y cobros | No | No | Sí |
 
 La UI oculta lo que no corresponde y **la API lo vuelve a verificar** en cada ruta.
@@ -287,4 +294,8 @@ AWS Amplify Gen 3 · app `ymro-flouur`
 
 ## 6. Fuera de alcance del MVP
 
-Dominio propio, app nativa, WhatsApp Business API o envío automático, facturación electrónica/DIAN, códigos de barras, domicilios con mapa, pasarela de pagos, base por panadería y microservicios.
+Dominio propio, app nativa, WhatsApp Business API o envío automático, pagos en línea, facturación electrónica/DIAN, códigos de barras, domicilios con mapa, base por panadería y microservicios.
+
+**Fase 2 (solo si la Fase 1 de pedidos remotos demuestra tracción):** bot de WhatsApp con Cloud API. Un solo bot multiusuario enruta por `phone_number_id` hacia la cuenta correspondiente; dentro de la ventana de 24 h las respuestas son gratis, y fuera de ella se usan plantillas aprobadas. Implica ser Tech Provider de Meta, verificación de negocio, posible migración del número de la panadería y una bandeja/chat propio. No forma parte de esta entrega.
+
+**Catálogo compartido (evolución recomendada, no implementada en esta fase):** hoy cada panadería tiene sus propios `productos` y `precio_venta`. Como varias venden los mismos productos base (p. ej. gaseosa personal, pandebono), se puede evolucionar a un catálogo común de productos con un precio por panadería (`producto_base` + `producto_precio(cuenta_id, producto_base_id, precio_venta)`) y fotos genéricas reutilizables; las recetas y costos siguen siendo de cada panadería. No se implementó para no mezclar datos entre cuentas ni tocar recetas/costos en esta ronda.

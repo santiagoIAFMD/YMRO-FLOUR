@@ -5,7 +5,8 @@ import type { AddressInfo } from 'node:net';
 import { crearApp } from '../src/app';
 import { crearBasePglite } from '../src/db/pglite';
 import type { BaseDatos } from '../src/db/tipos';
-import { hoyBogota, lunesDe } from '../src/lib/fechas';
+import { hoyBogota, lunesDe, sumarDias } from '../src/lib/fechas';
+import { reiniciarLimitePedidosPorIp } from '../src/routes/publico';
 
 process.env.AUTH_MODE = 'local';
 
@@ -97,8 +98,8 @@ after(async () => {
   await db.cerrar();
 });
 
-test('enlace público: solo nombre de la panadería y registro con consentimiento (sin menú ni pedidos)', async () => {
-  // Los productos se consultan con sesión: el público no ve precios ni catálogo.
+test('enlace público de promociones: solo nombre de la panadería y registro con consentimiento (sin menú ni precios)', async () => {
+  // Los productos se consultan con sesión; el enlace /r/ no muestra catálogo ni precios.
   const productosEspiga = await maria('GET', '/api/app/productos');
   ctx.pandebono = productosEspiga.json.productos.find((p: any) => p.nombre === 'Pandebono');
   ctx.pastel = productosEspiga.json.productos.find((p: any) => p.nombre === 'Pastel de pollo');
@@ -135,21 +136,312 @@ test('enlace público: solo nombre de la panadería y registro con consentimient
 
   const listar = await pedir('GET', '/api/public/cuentas/c_01H/clientes');
   assert.equal(listar.status, 404, 'el público no puede listar clientes');
-  const listarPedidos = await pedir('GET', '/api/public/cuentas/c_01H/pedidos');
-  assert.equal(listarPedidos.status, 404, 'el público no puede listar pedidos');
-  const crearPedidoPublico = await pedir('POST', '/api/public/cuentas/c_01H/pedidos', {
+  const cuentaPausada = await pedir('GET', '/api/public/cuentas/no_existe');
+  assert.equal(cuentaPausada.status, 404);
+});
+
+test('pedidos por enlace: configuración del WhatsApp y activar o pausar en Ajustes', async () => {
+  let r = await maria('GET', '/api/app/config');
+  assert.equal(r.status, 200);
+  assert.equal(r.json.config.whatsapp_pedidos, '573001234567');
+  assert.equal(r.json.config.pedidos_remotos_activo, true);
+
+  // El ayudante no puede cambiar la configuración: solo el dueño.
+  r = await ayudante('PATCH', '/api/app/config', { body: { pedidos_remotos_activo: false } });
+  assert.equal(r.status, 403);
+
+  // El Trigal: no se puede quitar el WhatsApp mientras los pedidos estén activos.
+  r = await carlos('PATCH', '/api/app/config', { body: { whatsapp_pedidos: null } });
+  assert.equal(r.status, 400, 'primero hay que pausar los pedidos');
+  r = await carlos('PATCH', '/api/app/config', { body: { whatsapp_pedidos: '123' } });
+  assert.equal(r.status, 400);
+  r = await carlos('PATCH', '/api/app/config', { body: { pedidos_remotos_activo: 'sí' } });
+  assert.equal(r.status, 400);
+
+  // Pausar: el enlace deja de mostrar catálogo y de recibir pedidos, sin borrar los existentes.
+  r = await carlos('PATCH', '/api/app/config', { body: { pedidos_remotos_activo: false } });
+  assert.equal(r.status, 200, r.texto);
+  assert.equal(r.json.config.pedidos_remotos_activo, false);
+  const catalogoPausado = await pedir('GET', '/api/public/cuentas/c_02H/pedidos');
+  assert.equal(catalogoPausado.status, 200);
+  assert.equal(catalogoPausado.json.pedidos_remotos_activo, false);
+  assert.deepEqual(catalogoPausado.json.productos, [], 'pausado no muestra catálogo');
+  const productosTrigal = (await carlos('GET', '/api/app/productos')).json.productos;
+  const pedidoPausado = await pedir('POST', '/api/public/cuentas/c_02H/pedidos', {
     body: {
-      cliente_nombre: 'No debe poder',
+      cliente_nombre: 'Cliente Pausado',
+      cliente_whatsapp: '3001230000',
       fecha_recogida: hoy,
-      hora_recogida: '17:00',
-      pago_estado: 'al_recoger',
-      medio_pago: 'efectivo',
+      items: [{ producto_id: productosTrigal[0].id, cantidad: 1 }],
+    },
+  });
+  assert.equal(pedidoPausado.status, 409, 'pausado no recibe pedidos');
+
+  // Quitar el WhatsApp, intentar activar sin número y volver a dejarlo como estaba.
+  r = await carlos('PATCH', '/api/app/config', { body: { whatsapp_pedidos: null } });
+  assert.equal(r.status, 200, r.texto);
+  assert.equal(r.json.config.whatsapp_pedidos, null);
+  r = await carlos('PATCH', '/api/app/config', { body: { pedidos_remotos_activo: true } });
+  assert.equal(r.status, 400, 'sin WhatsApp no se puede activar');
+  r = await carlos('PATCH', '/api/app/config', { body: { whatsapp_pedidos: '300 123 4567' } });
+  assert.equal(r.status, 200, r.texto);
+  assert.equal(r.json.config.whatsapp_pedidos, '573001234567', 'se normaliza el celular colombiano');
+  r = await carlos('PATCH', '/api/app/config', { body: { pedidos_remotos_activo: true } });
+  assert.equal(r.status, 200, r.texto);
+  assert.equal(r.json.config.pedidos_remotos_activo, true);
+  r = await carlos('PATCH', '/api/app/config', { body: { whatsapp_pedidos: '573101234567' } });
+  assert.equal(r.status, 200, r.texto);
+});
+
+test('catálogo y pedido público: fotos, precio del servidor, entra por confirmar y se confirma o rechaza', async () => {
+  reiniciarLimitePedidosPorIp();
+
+  // Catálogo de La Espiga: solo productos activos de la cuenta, precios públicos y fotos genéricas.
+  let r = await pedir('GET', '/api/public/cuentas/c_01H/pedidos');
+  assert.equal(r.status, 200, r.texto);
+  assert.equal(r.json.cuenta.nombre, 'Panadería La Espiga');
+  assert.equal(r.json.pedidos_remotos_activo, true);
+  assert.equal(r.json.whatsapp_pedidos, '573001234567');
+  assert.equal(r.json.fecha_min, hoy);
+  assert.equal(r.json.fecha_max, sumarDias(hoy, 7));
+  assert.equal(r.json.productos.length, 9);
+  const publicos = r.json.productos;
+  assert.ok(
+    publicos.every(
+      (p: any) =>
+        p.id &&
+        p.nombre &&
+        p.categoria &&
+        p.precio_venta > 0 &&
+        /^\/fotos\/[a-z0-9-]+\.jpg$/.test(p.foto) &&
+        !('costo_unitario' in p) &&
+        !('margen_porcentaje' in p) &&
+        !('receta' in p),
+    ),
+    'catálogo público sin costos ni márgenes',
+  );
+  const fotoPorNombre = Object.fromEntries(publicos.map((p: any) => [p.nombre, p.foto]));
+  assert.equal(fotoPorNombre['Pandebono'], '/fotos/pandebono.jpg');
+  assert.equal(fotoPorNombre['Almojábana'], '/fotos/almojabana.jpg');
+  assert.equal(fotoPorNombre['Buñuelo'], '/fotos/bunuelo.jpg');
+  assert.equal(fotoPorNombre['Pastel de pollo'], '/fotos/pastel-de-pollo.jpg');
+  assert.equal(fotoPorNombre['Milhoja'], '/fotos/milhoja.jpg');
+  assert.equal(fotoPorNombre['Gaseosa personal'], '/fotos/gaseosa-personal.jpg');
+  const trigal = await pedir('GET', '/api/public/cuentas/c_02H/pedidos');
+  assert.equal(trigal.json.productos.length, 3);
+  assert.equal(trigal.json.whatsapp_pedidos, '573101234567');
+
+  // Pedido seed de ejemplo: ya está en La Espiga como por confirmar y con el WhatsApp visible.
+  r = await maria('GET', '/api/app/pedidos?estado=por_confirmar');
+  assert.equal(r.status, 200);
+  const seed = r.json.pedidos.find((p: any) => p.codigo === 'P-1046');
+  assert.ok(seed, 'el pedido público de ejemplo está en la bandeja');
+  assert.equal(seed.estado, 'por_confirmar');
+  assert.equal(seed.origen, 'publico');
+  assert.equal(seed.cliente_whatsapp, '573155550606');
+  assert.equal(r.json.contadores.por_confirmar, r.json.pedidos.length);
+  assert.ok(r.json.contadores.activos >= r.json.contadores.por_confirmar);
+
+  // La panadería no puede saltarse la confirmación: ni listo ni entregado.
+  r = await maria('PATCH', `/api/app/pedidos/${seed.id}/estado`, { estado: 'listo' });
+  assert.equal(r.status, 409, 'primero se confirma');
+  r = await maria('PATCH', `/api/app/pedidos/${seed.id}/estado`, { estado: 'entregado' });
+  assert.equal(r.status, 409, 'primero se confirma');
+
+  // El cliente hace un pedido: precios, total, estado y forma de pago los define el servidor.
+  const tel = `3${String(Date.now()).slice(-9)}`;
+  ctx.telPedidoPublico = tel;
+  r = await pedir('POST', '/api/public/cuentas/c_01H/pedidos', {
+    body: {
+      cliente_nombre: 'Camila Pedido',
+      cliente_whatsapp: tel,
+      fecha_recogida: sumarDias(hoy, 1),
+      hora_recogida: '10:30',
+      nota: 'Si no hay gaseosa, ofrecer cambio.',
+      total: 1,
+      estado: 'pendiente',
+      origen: 'mostrador',
+      pago_estado: 'pagado',
+      medio_pago: 'nequi',
+      items: [
+        { producto_id: ctx.pandebono.id, cantidad: 2, precio_unitario: 1 },
+        { producto_id: ctx.pastel.id, cantidad: 1, precio_unitario: 1 },
+      ],
+    },
+  });
+  assert.equal(r.status, 201, r.texto);
+  const creado = r.json.pedido;
+  assert.equal(creado.estado, 'por_confirmar');
+  assert.equal(creado.total, 2 * ctx.pandebono.precio_venta + ctx.pastel.precio_venta);
+  assert.equal(r.json.whatsapp_pedidos, '573001234567');
+  assert.ok(creado.items.every((i: any) => !('costo_unitario' in i)), 'sin costos en la respuesta pública');
+  assert.equal(creado.items.find((i: any) => i.nombre_producto === 'Pandebono').precio_unitario, ctx.pandebono.precio_venta);
+  ctx.pedidoPublicoId = creado.id;
+
+  // La panadería lo ve en su bandeja con WhatsApp y datos del cliente; El Trigal no.
+  r = await maria('GET', `/api/app/pedidos/${creado.id}`);
+  assert.equal(r.status, 200, r.texto);
+  assert.equal(r.json.pedido.origen, 'publico');
+  assert.equal(r.json.pedido.estado, 'por_confirmar');
+  assert.equal(r.json.pedido.pago_estado, 'al_recoger');
+  assert.equal(r.json.pedido.medio_pago, 'efectivo');
+  assert.equal(r.json.pedido.cliente_whatsapp, `57${tel}`);
+  assert.equal(r.json.pedido.nota, 'Si no hay gaseosa, ofrecer cambio.');
+  r = await carlos('GET', `/api/app/pedidos/${creado.id}`);
+  assert.equal(r.status, 404);
+  r = await carlos('PATCH', `/api/app/pedidos/${creado.id}/estado`, { estado: 'pendiente' });
+  assert.equal(r.status, 404);
+
+  // Validaciones y límites anti-abuso.
+  const base = {
+    cliente_nombre: 'Cliente Prueba',
+    cliente_whatsapp: '3001239999',
+    fecha_recogida: sumarDias(hoy, 1),
+    items: [{ producto_id: ctx.pandebono.id, cantidad: 1 }],
+  };
+  const intentos: Array<[string, any]> = [
+    ['sin fecha', { ...base, fecha_recogida: undefined }],
+    ['fecha pasada', { ...base, fecha_recogida: sumarDias(hoy, -1) }],
+    ['fecha muy lejana', { ...base, fecha_recogida: sumarDias(hoy, 8) }],
+    ['hora ya pasada hoy', { ...base, fecha_recogida: hoy, hora_recogida: '00:00' }],
+    ['hora inválida', { ...base, hora_recogida: '25:00' }],
+    ['sin WhatsApp', { ...base, cliente_whatsapp: undefined }],
+    ['WhatsApp inválido', { ...base, cliente_whatsapp: '123' }],
+    ['nombre muy corto', { ...base, cliente_nombre: 'A' }],
+    ['sin productos', { ...base, items: [] }],
+    ['cantidad cero', { ...base, items: [{ producto_id: ctx.pandebono.id, cantidad: 0 }] }],
+    ['cantidad decimal', { ...base, items: [{ producto_id: ctx.pandebono.id, cantidad: 1.5 }] }],
+    ['cantidad excesiva', { ...base, items: [{ producto_id: ctx.pandebono.id, cantidad: 100 }] }],
+    ['producto de otra panadería', { ...base, items: [{ producto_id: ctx.productoTrigal.id, cantidad: 1 }] }],
+  ];
+  for (const [caso, body] of intentos) {
+    r = await pedir('POST', '/api/public/cuentas/c_01H/pedidos', { body });
+    assert.equal(r.status, 400, `${caso}: ${r.texto}`);
+  }
+
+  // Una nota demasiado larga no rompe el pedido: se recorta a 240 caracteres.
+  r = await pedir('POST', '/api/public/cuentas/c_01H/pedidos', {
+    body: { ...base, nota: 'x'.repeat(300) },
+  });
+  assert.equal(r.status, 201, r.texto);
+  assert.equal(r.json.pedido.nota.length, 240);
+
+  // Producto desactivado: no está en el catálogo ni se puede pedir (se reactiva enseguida).
+  reiniciarLimitePedidosPorIp();
+  r = await carlos('PATCH', `/api/app/productos/${ctx.productoTrigal.id}`, { body: { activo: false } });
+  assert.equal(r.status, 200, r.texto);
+  r = await pedir('POST', '/api/public/cuentas/c_02H/pedidos', {
+    body: { ...base, items: [{ producto_id: ctx.productoTrigal.id, cantidad: 1 }] },
+  });
+  assert.equal(r.status, 400, 'un producto desactivado no se puede pedir');
+  r = await pedir('GET', '/api/public/cuentas/c_02H/pedidos');
+  assert.ok(r.json.productos.every((p: any) => p.id !== ctx.productoTrigal.id));
+  r = await carlos('PATCH', `/api/app/productos/${ctx.productoTrigal.id}`, { body: { activo: true } });
+  assert.equal(r.status, 200, r.texto);
+
+  // Demasiadas unidades en un pedido (máximo 200) aunque los productos estén activos.
+  const otros = publicos.filter((p: any) => p.id !== ctx.pandebono.id && p.id !== ctx.pastel.id).slice(0, 2);
+  r = await pedir('POST', '/api/public/cuentas/c_01H/pedidos', {
+    body: {
+      ...base,
+      items: [{ producto_id: ctx.pandebono.id, cantidad: 70 }, ...otros.map((p: any) => ({ producto_id: p.id, cantidad: 70 }))],
+    },
+  });
+  assert.equal(r.status, 400, 'máximo 200 unidades');
+  assert.match(r.json.error, /demasiadas unidades/i);
+});
+
+test('pedido público: confirmar, listo, entregar y rechazar; topes por WhatsApp', async () => {
+  reiniciarLimitePedidosPorIp();
+
+  // Confirmar el pedido público (el ayudante también puede) → pasa a la cola pendiente.
+  let r = await ayudante('PATCH', `/api/app/pedidos/${ctx.pedidoPublicoId}/estado`, { body: { estado: 'pendiente' } });
+  assert.equal(r.status, 200, r.texto);
+  assert.equal(r.json.pedido.estado, 'pendiente');
+  r = await ayudante('PATCH', `/api/app/pedidos/${ctx.pedidoPublicoId}/estado`, { body: { estado: 'pendiente' } });
+  assert.equal(r.status, 409, 'no se confirma dos veces');
+  r = await maria('PATCH', `/api/app/pedidos/${ctx.pedidoPublicoId}/estado`, { body: { estado: 'listo' } });
+  assert.equal(r.status, 200, r.texto);
+  assert.equal(r.json.pedido.estado, 'listo');
+  r = await maria('PATCH', `/api/app/pedidos/${ctx.pedidoPublicoId}/estado`, { body: { estado: 'entregado' } });
+  assert.equal(r.status, 200, r.texto);
+  assert.equal(r.json.pedido.estado, 'entregado');
+  assert.equal(r.json.pedido.pago_estado, 'pagado');
+  assert.equal(r.json.pedido.medio_pago, 'efectivo', 'por defecto se paga en efectivo al recoger');
+  assert.ok(r.json.pedido.venta_id);
+
+  // Rechazar un pedido por confirmar: queda cancelado, con nota y auditoría de rechazo.
+  r = await pedir('POST', '/api/public/cuentas/c_01H/pedidos', {
+    body: {
+      cliente_nombre: 'Rechazable',
+      cliente_whatsapp: '3001238888',
+      fecha_recogida: sumarDias(hoy, 1),
+      nota: 'Para el viernes',
       items: [{ producto_id: ctx.pandebono.id, cantidad: 1 }],
     },
   });
-  assert.equal(crearPedidoPublico.status, 404, 'el enlace público ya no recibe pedidos');
-  const cuentaPausada = await pedir('GET', '/api/public/cuentas/no_existe');
-  assert.equal(cuentaPausada.status, 404);
+  assert.equal(r.status, 201, r.texto);
+  const porRechazar = r.json.pedido.id;
+  r = await maria('PATCH', `/api/app/pedidos/${porRechazar}/estado`, { body: { estado: 'cancelado' } });
+  assert.equal(r.status, 200, r.texto);
+  assert.equal(r.json.pedido.estado, 'cancelado');
+  assert.match(r.json.pedido.nota, /Rechazado/);
+  assert.equal(r.json.pedido.venta_id, null);
+  r = await maria('PATCH', `/api/app/pedidos/${porRechazar}/estado`, { body: { estado: 'pendiente' } });
+  assert.equal(r.status, 409, 'un pedido rechazado no se confirma');
+
+  r = await maria('GET', '/api/app/auditoria?categoria=pedidos&limite=50');
+  assert.equal(r.status, 200);
+  const acciones = r.json.registros.map((x: any) => x.accion);
+  assert.ok(acciones.includes('pedido.creado_publico'));
+  assert.ok(acciones.includes('pedido.rechazado'));
+  assert.ok(acciones.includes('pedido.confirmado'));
+
+  r = await maria('GET', '/api/app/pedidos?estado=por_confirmar');
+  assert.ok(r.json.pedidos.every((p: any) => p.estado === 'por_confirmar'));
+
+  // Tope: máximo 3 pedidos por confirmar del mismo WhatsApp en una panadería.
+  const tel = `3${String(Date.now()).slice(-9)}`;
+  const pedidoTrigal = (cliente: string, whatsapp: string) =>
+    pedir('POST', '/api/public/cuentas/c_02H/pedidos', {
+      body: {
+        cliente_nombre: cliente,
+        cliente_whatsapp: whatsapp,
+        fecha_recogida: sumarDias(hoy, 1),
+        items: [{ producto_id: ctx.productoTrigal.id, cantidad: 1 }],
+      },
+    });
+  for (let i = 0; i < 3; i++) {
+    r = await pedidoTrigal('Cliente Tope', tel);
+    assert.equal(r.status, 201, `pedido ${i + 1}: ${r.texto}`);
+  }
+  r = await pedidoTrigal('Cliente Tope', tel);
+  assert.equal(r.status, 409, 'cuarto pedido por confirmar del mismo número');
+  assert.match(r.json.error, /esperando confirmación/i);
+  r = await pedidoTrigal('Otro Cliente', `3${String(Date.now() + 7).slice(-9)}`);
+  assert.equal(r.status, 201, r.texto);
+
+  // Inicio muestra cuántos pedidos por confirmar hay para el dueño y para el ayudante.
+  r = await maria('GET', '/api/app/inicio');
+  assert.equal(r.status, 200);
+  assert.ok(r.json.pedidos_en_cola.por_confirmar >= 1);
+  assert.equal(r.json.pedidos_en_cola.items[0].estado, 'por_confirmar', 'los pendientes de confirmar van primero');
+  r = await ayudante('GET', '/api/app/inicio');
+  assert.equal(r.status, 200);
+  assert.ok(r.json.pedidos_en_cola.por_confirmar >= 1);
+});
+
+test('pedido público: límite por IP frena ráfagas de pedidos falsos', async () => {
+  reiniciarLimitePedidosPorIp();
+  // Los primeros 15 intentos desde la misma IP pasan el filtro y fallan por datos incompletos.
+  for (let i = 0; i < 15; i++) {
+    const r = await pedir('POST', '/api/public/cuentas/c_01H/pedidos', { body: {} });
+    assert.equal(r.status, 400, `intento ${i + 1}`);
+  }
+  const r = await pedir('POST', '/api/public/cuentas/c_01H/pedidos', { body: {} });
+  assert.equal(r.status, 409, 'el intento 16 se frena por IP');
+  assert.match(r.json.error, /muchos pedidos/i);
+  reiniciarLimitePedidosPorIp();
 });
 
 test('pedidos de la panadería: calcula el total en el servidor y rechaza productos ajenos o datos inválidos', async () => {
@@ -958,6 +1250,173 @@ test('caja: resumen semanal, meta, gastos, fiados y corte CSV', async () => {
   assert.equal(r.status, 200);
 });
 
+test('caja ronda 2: catálogo de venta, validaciones estrictas y estadísticas por día/semana/mes', async () => {
+  const ayer = sumarDias(hoy, -1);
+  const manana = sumarDias(hoy, 1);
+
+  // Catálogo de venta: todos los productos activos de la panadería, con los campos mínimos.
+  let r = await maria('GET', '/api/app/caja/productos-venta');
+  assert.equal(r.status, 200, r.texto);
+  assert.ok(r.json.productos.length >= 8, 'se listan todos los productos activos del catálogo');
+  assert.ok(
+    r.json.productos.every(
+      (p: any) =>
+        p.id &&
+        p.nombre &&
+        p.categoria &&
+        typeof p.precio_venta === 'number' &&
+        Object.keys(p).sort().join(',') === 'categoria,id,nombre,precio_venta',
+    ),
+  );
+  r = await ayudante('GET', '/api/app/caja/productos-venta');
+  assert.equal(r.status, 200, 'el ayudante también puede consultar el catálogo para vender');
+  const idsEspiga = new Set(r.json.productos.map((p: any) => p.id));
+  r = await carlos('GET', '/api/app/caja/productos-venta');
+  assert.equal(r.status, 200);
+  assert.ok(r.json.productos.length > 0);
+  assert.ok(r.json.productos.every((p: any) => !idsEspiga.has(p.id)), 'el catálogo está aislado por cuenta');
+
+  // Fechas de venta: solo hoy (ni pasadas ni futuras ni inválidas).
+  for (const fecha of [ayer, '10/10/2026', '2026-02-30', '2999-01-01', '3000-01-01']) {
+    r = await maria('POST', '/api/app/caja/ventas', { body: { medio_pago: 'efectivo', fecha, monto: 5000 } });
+    assert.equal(r.status, 400, `venta con fecha ${fecha} debe rechazarse (${r.status})`);
+  }
+
+  // Montos, textos y cantidades: límites reales, sin recortar en silencio.
+  r = await maria('POST', '/api/app/caja/ventas', { body: { medio_pago: 'efectivo', monto: 0 } });
+  assert.equal(r.status, 400);
+  r = await maria('POST', '/api/app/caja/ventas', { body: { medio_pago: 'efectivo', monto: 1000000000 } });
+  assert.equal(r.status, 400);
+  r = await maria('POST', '/api/app/caja/ventas', { body: { medio_pago: 'efectivo', monto: 'abc' } });
+  assert.equal(r.status, 400);
+  r = await maria('POST', '/api/app/caja/ventas', { body: { medio_pago: 'efectivo', monto: 5000, descripcion: 'abc' } });
+  assert.equal(r.status, 400, 'descripción demasiado corta');
+  r = await maria('POST', '/api/app/caja/ventas', { body: { medio_pago: 'efectivo', monto: 5000, descripcion: 'x'.repeat(101) } });
+  assert.equal(r.status, 400, 'descripción demasiado larga');
+  r = await maria('POST', '/api/app/caja/ventas', { body: { medio_pago: 'efectivo', monto: 5000, nota: 'ok' } });
+  assert.equal(r.status, 400, 'nota demasiado corta');
+  r = await maria('POST', '/api/app/caja/ventas', { body: { medio_pago: 'efectivo', monto: 5000, nota: 'n'.repeat(201) } });
+  assert.equal(r.status, 400, 'nota demasiado larga');
+  r = await maria('POST', '/api/app/caja/ventas', { body: { medio_pago: 'efectivo', items: [{ producto_id: ctx.pandebono.id, cantidad: 0 }] } });
+  assert.equal(r.status, 400);
+  r = await maria('POST', '/api/app/caja/ventas', {
+    body: { medio_pago: 'efectivo', items: Array.from({ length: 61 }, () => ({ producto_id: ctx.pandebono.id, cantidad: 1 })) },
+  });
+  assert.equal(r.status, 400, 'máximo 60 productos por venta');
+  r = await maria('POST', '/api/app/caja/fiados', { body: { cliente_nombre: 'Nota corta', monto: 5000, nota: 'ok' } });
+  assert.equal(r.status, 400, 'nota de fiado demasiado corta');
+
+  // Venta válida con todos los campos completos.
+  r = await maria('POST', '/api/app/caja/ventas', {
+    body: { medio_pago: 'efectivo', monto: 5000, fecha: hoy, descripcion: 'Docena de panes', nota: 'Cliente del barrio' },
+  });
+  assert.equal(r.status, 201, r.texto);
+  assert.equal(r.json.venta.total, 5000);
+
+  // Estadísticas: solo el dueño; el ayudante no entra.
+  r = await ayudante('GET', `/api/app/estadisticas?vista=dia&fecha=${hoy}`);
+  assert.equal(r.status, 403, 'el ayudante no ve estadísticas');
+
+  const est = (vista: string, fecha: string) => maria('GET', `/api/app/estadisticas?vista=${vista}&fecha=${fecha}`);
+  const sumaDia = (d: any) => d.ventas_por_dia.reduce((s: number, x: any) => s + x.ventas, 0);
+  const sumaGastosDia = (d: any) => d.ventas_por_dia.reduce((s: number, x: any) => s + x.gastos, 0);
+
+  // Semana por defecto (lunes a domingo).
+  r = await maria('GET', '/api/app/estadisticas');
+  assert.equal(r.status, 200, r.texto);
+  assert.equal(r.json.vista, 'semana');
+  assert.equal(r.json.hoy, hoy);
+  assert.equal(r.json.desde, lunesDe(hoy));
+  assert.equal(r.json.hasta, sumarDias(lunesDe(hoy), 6));
+  assert.equal(r.json.ventas_por_dia.length, 7);
+  assert.equal(r.json.ventas_por_medio.length, 4);
+  assert.equal(r.json.gastos_por_categoria.length, 5);
+  assert.ok(Math.abs(r.json.utilidad - (r.json.ingresos - r.json.gastos)) < 0.01);
+  assert.equal(r.json.en_rojo, r.json.utilidad < 0);
+  assert.ok(Math.abs(sumaDia(r.json) - r.json.ingresos) < 0.01, 'la suma por día coincide con los ingresos');
+  assert.ok(Math.abs(sumaGastosDia(r.json) - r.json.gastos) < 0.01, 'la suma de gastos por día coincide');
+  assert.ok(Math.abs(r.json.ventas_por_medio.reduce((s: number, m: any) => s + m.total, 0) - r.json.ingresos) < 0.01);
+  assert.ok(Math.abs(r.json.gastos_por_categoria.reduce((s: number, g: any) => s + g.total, 0) - r.json.gastos) < 0.01);
+
+  // Día específico: una venta y un gasto de hoy mueven solo el día de hoy.
+  const baseDia = await est('dia', hoy);
+  assert.equal(baseDia.status, 200, baseDia.texto);
+  assert.equal(baseDia.json.desde, hoy);
+  assert.equal(baseDia.json.hasta, hoy);
+  assert.equal(baseDia.json.ventas_por_dia.length, 1);
+  assert.equal(baseDia.json.ventas_por_dia[0].fecha, hoy);
+  assert.ok(baseDia.json.ingresos >= 5000);
+
+  const ayerAntes = await est('dia', ayer);
+  assert.equal(ayerAntes.status, 200, ayerAntes.texto);
+  assert.equal(ayerAntes.json.desde, ayer);
+  assert.equal(ayerAntes.json.hasta, ayer);
+  assert.equal(ayerAntes.json.ventas_por_dia.length, 1);
+  assert.equal(ayerAntes.json.ventas_por_dia[0].fecha, ayer);
+  assert.equal(ayerAntes.json.ventas_por_dia[0].ventas, ayerAntes.json.ingresos);
+  assert.equal(ayerAntes.json.ventas_por_dia[0].gastos, ayerAntes.json.gastos);
+
+  r = await maria('POST', '/api/app/caja/ventas', { body: { medio_pago: 'nequi', monto: 7000 } });
+  assert.equal(r.status, 201, r.texto);
+  r = await maria('POST', '/api/app/caja/gastos', {
+    body: { categoria: 'insumos', descripcion: 'Levadura de prueba', monto: 2000, medio_pago: 'efectivo' },
+  });
+  assert.equal(r.status, 201, r.texto);
+
+  const despuesDia = await est('dia', hoy);
+  assert.equal(despuesDia.status, 200);
+  assert.ok(Math.abs(despuesDia.json.ingresos - baseDia.json.ingresos - 7000) < 0.01);
+  assert.ok(Math.abs(despuesDia.json.gastos - baseDia.json.gastos - 2000) < 0.01);
+  assert.ok(Math.abs(despuesDia.json.utilidad - baseDia.json.utilidad - 5000) < 0.01);
+  assert.ok(despuesDia.json.ventas_por_medio.some((m: any) => m.medio === 'nequi' && m.total > 0));
+  const ayerDespues = await est('dia', ayer);
+  assert.equal(ayerDespues.json.ingresos, ayerAntes.json.ingresos, 'otro día no cambia');
+  assert.equal(ayerDespues.json.gastos, ayerAntes.json.gastos);
+
+  // Aislamiento: lo que vende La Espiga no aparece en El Trigal.
+  const carlosDia = await carlos('GET', `/api/app/estadisticas?vista=dia&fecha=${hoy}`);
+  assert.equal(carlosDia.status, 200, carlosDia.texto);
+  assert.equal(carlosDia.json.desde, hoy);
+  r = await maria('POST', '/api/app/caja/ventas', { body: { medio_pago: 'efectivo', monto: 1000 } });
+  assert.equal(r.status, 201, r.texto);
+  const carlosDespues = await carlos('GET', `/api/app/estadisticas?vista=dia&fecha=${hoy}`);
+  assert.equal(carlosDespues.json.ingresos, carlosDia.json.ingresos);
+  assert.equal(carlosDespues.json.gastos, carlosDia.json.gastos);
+
+  // Semana y mes calendario: rangos completos y sumas consistentes.
+  const semana = await est('semana', hoy);
+  assert.equal(semana.status, 200);
+  assert.equal(semana.json.desde, lunesDe(hoy));
+  assert.equal(semana.json.hasta, sumarDias(lunesDe(hoy), 6));
+  assert.equal(semana.json.ventas_por_dia.length, 7);
+  assert.ok(semana.json.ingresos >= despuesDia.json.ingresos, 'la semana incluye lo vendido hoy');
+
+  const mes = await est('mes', hoy);
+  assert.equal(mes.status, 200);
+  assert.equal(mes.json.vista, 'mes');
+  assert.equal(mes.json.periodo, periodo);
+  assert.equal(mes.json.desde, `${periodo}-01`);
+  const [anio, mesNum] = periodo.split('-').map(Number);
+  const ultimoDia = new Date(Date.UTC(anio, mesNum, 0)).getUTCDate();
+  assert.equal(mes.json.hasta, `${periodo}-${String(ultimoDia).padStart(2, '0')}`);
+  assert.equal(mes.json.ventas_por_dia.length, ultimoDia);
+  assert.ok(Math.abs(sumaDia(mes.json) - mes.json.ingresos) < 0.01);
+  assert.ok(Math.abs(sumaGastosDia(mes.json) - mes.json.gastos) < 0.01);
+  assert.ok(mes.json.ingresos >= despuesDia.json.ingresos, 'el mes incluye lo vendido hoy');
+
+  // Validaciones del endpoint.
+  r = await maria('GET', '/api/app/estadisticas?vista=anual');
+  assert.equal(r.status, 400);
+  r = await maria('GET', `/api/app/estadisticas?vista=dia&fecha=${manana}`);
+  assert.equal(r.status, 400, 'no hay estadísticas de fechas futuras');
+  r = await maria('GET', '/api/app/estadisticas?vista=dia&fecha=2999-01-01');
+  assert.equal(r.status, 400);
+  r = await maria('GET', '/api/app/estadisticas?vista=dia&fecha=2019-12-31');
+  assert.equal(r.status, 400);
+  r = await maria('GET', '/api/app/estadisticas?vista=dia&fecha=10-10-2026');
+  assert.equal(r.status, 400);
+});
+
 test('configuración, recetas y bitácora de auditoría', async () => {
   // Cambiar la unidad de un insumo en uso está prohibido; el precio sí se puede cambiar y recalcula.
   let r = await maria('GET', '/api/app/insumos');
@@ -1054,7 +1513,9 @@ test('configuración, recetas y bitácora de auditoría', async () => {
   assert.ok(r.json.solo_dueno);
   assert.ok(Array.isArray(r.json.solo_dueno.alertas_margen));
   assert.ok(r.json.pedidos_en_cola && r.json.encargos_proximos && Array.isArray(r.json.b2b_hoy));
-  assert.equal(r.json.solo_dueno.campanas_hoy, 1);
+  // La semilla ubica su campaña demo ayer, salvo el día 1 del mes (queda hoy).
+  const campanasEsperadasHoy = hoy.endsWith('-01') ? 2 : 1;
+  assert.equal(r.json.solo_dueno.campanas_hoy, campanasEsperadasHoy, `campañas de hoy (${hoy})`);
   r = await maria('GET', '/api/health');
   assert.deepEqual(r.json, { ok: true, modo_auth: 'local' });
   r = await maria('GET', '/api/no-existe');

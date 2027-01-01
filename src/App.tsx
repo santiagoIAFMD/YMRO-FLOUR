@@ -10,6 +10,9 @@ import { LayoutAdmin } from './componentes/LayoutAdmin';
 // datos móviles) no descargue pantallas que la persona todavía no va a usar.
 const PaginaLogin = lazy(() => import('./paginas/Login').then((m) => ({ default: m.PaginaLogin })));
 const PaginaPublica = lazy(() => import('./paginas/Publica').then((m) => ({ default: m.PaginaPublica })));
+const PaginaPedidosPublica = lazy(() =>
+  import('./paginas/PublicaPedidos').then((m) => ({ default: m.PaginaPedidosPublica })),
+);
 const PaginaBaja = lazy(() => import('./paginas/Baja').then((m) => ({ default: m.PaginaBaja })));
 const PaginaInicio = lazy(() => import('./paginas/app/Inicio').then((m) => ({ default: m.PaginaInicio })));
 const PaginaCaja = lazy(() => import('./paginas/app/Caja').then((m) => ({ default: m.PaginaCaja })));
@@ -26,6 +29,7 @@ const PaginaProductoEditar = lazy(() =>
   import('./paginas/app/ProductoEditar').then((m) => ({ default: m.PaginaProductoEditar })),
 );
 const PaginaMargen = lazy(() => import('./paginas/app/Margen').then((m) => ({ default: m.PaginaMargen })));
+const PaginaEstadisticas = lazy(() => import('./paginas/app/Estadisticas').then((m) => ({ default: m.PaginaEstadisticas })));
 const PaginaUtilidad = lazy(() => import('./paginas/app/Utilidad').then((m) => ({ default: m.PaginaUtilidad })));
 const PaginaMeta = lazy(() => import('./paginas/app/Meta').then((m) => ({ default: m.PaginaMeta })));
 const PaginaMiCobro = lazy(() => import('./paginas/app/MiCobro').then((m) => ({ default: m.PaginaMiCobro })));
@@ -87,6 +91,7 @@ export function App() {
         <Route path="/" element={<InicioRedireccion />} />
         <Route path="/login" element={<PaginaLogin />} />
         <Route path="/r/:cuentaId" element={<PaginaPublica />} />
+        <Route path="/p/:cuentaId" element={<PaginaPedidosPublica />} />
         <Route path="/baja/:token" element={<PaginaBaja />} />
 
         {/* Panadería */}
@@ -113,6 +118,7 @@ export function App() {
           <Route path="costos/producto/:id" element={<Requiere roles={['dueno']} soloDueno><PaginaProductoEditar /></Requiere>} />
 
           <Route path="margen" element={<Requiere roles={['dueno']} soloDueno><PaginaMargen /></Requiere>} />
+          <Route path="estadisticas" element={<Requiere roles={['dueno']} soloDueno><PaginaEstadisticas /></Requiere>} />
           <Route path="utilidad" element={<Requiere roles={['dueno']} soloDueno><PaginaUtilidad /></Requiere>} />
           <Route path="meta" element={<Requiere roles={['dueno']} soloDueno><PaginaMeta /></Requiere>} />
           <Route path="cobro" element={<Requiere roles={['dueno']} soloDueno><PaginaMiCobro /></Requiere>} />

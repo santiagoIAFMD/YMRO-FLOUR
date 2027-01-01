@@ -3,17 +3,21 @@ import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Calculator,
+  Copy,
   Lock,
   Megaphone,
+  Phone,
   Save,
   Settings,
+  Share2,
   ShieldCheck,
+  ShoppingBag,
   Store,
   Target,
 } from 'lucide-react';
-import { api, mensajeError } from '../../lib/api';
+import { api, mensajeError, urlPedidosPanaderia } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { useTitulo } from '../../lib/hooks';
+import { copiarTexto, useTitulo } from '../../lib/hooks';
 import { pesos, porcentaje } from '../../lib/formato';
 import type { ConfigCuenta } from '../../lib/tipos';
 import {
@@ -42,7 +46,7 @@ export function PaginaAjustes() {
           <span className="etiqueta-seccion">Panadería</span>
           <h1>Ajustes</h1>
           <p className="cabecera-pagina-sub">
-            Margen mínimo y avisos de promociones.
+            Margen mínimo, avisos de promociones y pedidos por enlace.
           </p>
         </div>
       </header>
@@ -61,7 +65,9 @@ export function PaginaAjustes() {
 }
 
 function configKey(c: ConfigCuenta): string {
-  return `${c.margen_minimo_porcentaje}:${c.limite_campanas_dia}`;
+  return `${c.margen_minimo_porcentaje}:${c.limite_campanas_dia}:${c.whatsapp_pedidos ?? ''}:${
+    c.pedidos_remotos_activo ? '1' : '0'
+  }`;
 }
 
 function Contenido({ config }: { config: ConfigCuenta }) {
@@ -71,13 +77,19 @@ function Contenido({ config }: { config: ConfigCuenta }) {
 
   const [margen, setMargen] = useState(String(config.margen_minimo_porcentaje));
   const [limite, setLimite] = useState(String(config.limite_campanas_dia));
-  const [errores, setErrores] = useState<{ margen?: string; limite?: string }>({});
+  const [whatsappPedidos, setWhatsappPedidos] = useState(config.whatsapp_pedidos ?? '');
+  const [pedidosActivo, setPedidosActivo] = useState(config.pedidos_remotos_activo);
+  const [errores, setErrores] = useState<{ margen?: string; limite?: string; whatsappPedidos?: string }>({});
   const [guardando, setGuardando] = useState(false);
+  const [copiado, setCopiado] = useState(false);
 
   useEffect(() => {
     setMargen(String(config.margen_minimo_porcentaje));
     setLimite(String(config.limite_campanas_dia));
   }, [config.margen_minimo_porcentaje, config.limite_campanas_dia]);
+
+  const cuentaId = usuario?.cuenta?.id ?? '';
+  const enlacePedidos = cuentaId ? urlPedidosPanaderia(cuentaId) : '';
 
   const margenNum = Number(margen.replace(',', '.'));
   const limiteNum = Number(limite);
@@ -85,22 +97,62 @@ function Contenido({ config }: { config: ConfigCuenta }) {
   const limiteValido = limite.trim() !== '' && Number.isInteger(limiteNum) && limiteNum >= 0 && limiteNum <= 10;
   const cambioMargen = margenValido && margenNum !== config.margen_minimo_porcentaje;
   const cambioLimite = limiteValido && limiteNum !== config.limite_campanas_dia;
-  const hayCambios = cambioMargen || cambioLimite;
+  const whatsappLimpio = whatsappPedidos.trim();
+  const cambioWhatsapp = whatsappLimpio !== (config.whatsapp_pedidos ?? '');
+  const cambioPedidosActivo = pedidosActivo !== config.pedidos_remotos_activo;
+  const hayCambios = cambioMargen || cambioLimite || cambioWhatsapp || cambioPedidosActivo;
+
+  const compartirEnlace = async () => {
+    if (!enlacePedidos) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: usuario?.cuenta?.nombre ?? 'Pedidos para recoger',
+          text: '¿Quieres apartar productos para recoger? Pide aquí:',
+          url: enlacePedidos,
+        });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError') return;
+      }
+    }
+    const ok = await copiarTexto(enlacePedidos);
+    setCopiado(ok);
+    if (ok) toast.exito('Enlace de pedidos copiado.');
+    else toast.error('No pudimos copiar el enlace.');
+  };
 
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
-    const nuevosErrores: { margen?: string; limite?: string } = {};
+    const nuevosErrores: { margen?: string; limite?: string; whatsappPedidos?: string } = {};
     if (!margenValido) nuevosErrores.margen = 'Escribe un porcentaje entre 0 y 90.';
     if (!limiteValido) nuevosErrores.limite = 'Escribe un número entero entre 0 y 10.';
+    if (pedidosActivo && !whatsappLimpio) {
+      nuevosErrores.whatsappPedidos = 'Escribe el WhatsApp donde quieres recibir los pedidos.';
+    } else if (
+      !whatsappLimpio &&
+      config.whatsapp_pedidos &&
+      config.pedidos_remotos_activo &&
+      !cambioPedidosActivo
+    ) {
+      nuevosErrores.whatsappPedidos = 'Para quitar el WhatsApp de pedidos, primero desactiva los pedidos por enlace.';
+    }
     setErrores(nuevosErrores);
     if (Object.keys(nuevosErrores).length > 0) return;
     if (!hayCambios) {
       toast.info('No hay cambios para guardar.');
       return;
     }
-    const body: { margen_minimo_porcentaje?: number; limite_campanas_dia?: number } = {};
+    const body: {
+      margen_minimo_porcentaje?: number;
+      limite_campanas_dia?: number;
+      whatsapp_pedidos?: string | null;
+      pedidos_remotos_activo?: boolean;
+    } = {};
     if (cambioMargen) body.margen_minimo_porcentaje = margenNum;
     if (cambioLimite) body.limite_campanas_dia = limiteNum;
+    if (cambioWhatsapp) body.whatsapp_pedidos = whatsappLimpio || null;
+    if (cambioPedidosActivo) body.pedidos_remotos_activo = pedidosActivo;
 
     setGuardando(true);
     try {
@@ -225,6 +277,92 @@ function Contenido({ config }: { config: ConfigCuenta }) {
                   Si creas más campañas que este número en un día, te mostramos un aviso sin bloquearte. Hoy está en{' '}
                   <strong>{config.limite_campanas_dia}</strong> (de 0 a 10; 0 avisa siempre).
                 </span>
+              )}
+            </div>
+
+            {/* Pedidos por enlace */}
+            <div className="columna gap-12" style={{ borderTop: '1px solid var(--borde)', paddingTop: 18 }}>
+              <div>
+                <h3 style={{ fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <ShoppingBag size={18} aria-hidden /> Pedidos por enlace
+                </h3>
+                <p className="mas-pequeno texto-2" style={{ marginTop: 4 }}>
+                  Comparte tu enlace para que tus clientes pidan y recojan. Cada pedido entra como “Por confirmar” y lo
+                  revisas en Pedidos. Aparece automáticamente en tus mensajes de promoción.
+                </p>
+              </div>
+
+              <div className="campo">
+                <label className="campo-etiqueta" htmlFor="aj-wa-pedidos">
+                  <Phone size={14} aria-hidden style={{ display: 'inline', verticalAlign: '-2px' }} /> WhatsApp para
+                  recibir pedidos
+                </label>
+                <input
+                  id="aj-wa-pedidos"
+                  className="control"
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="Ej.: 300 123 4567"
+                  value={whatsappPedidos}
+                  onChange={(e) => setWhatsappPedidos(e.target.value)}
+                  aria-invalid={Boolean(errores.whatsappPedidos)}
+                />
+                {errores.whatsappPedidos ? (
+                  <span className="campo-error">{errores.whatsappPedidos}</span>
+                ) : (
+                  <span className="campo-ayuda">
+                    Es el número al que tus clientes enviarán el resumen del pedido por WhatsApp.
+                  </span>
+                )}
+              </div>
+
+              <label className={cx('opcion-tarjeta', pedidosActivo && 'activa')} style={{ cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={pedidosActivo}
+                  onChange={(e) => setPedidosActivo(e.target.checked)}
+                />
+                <span>
+                  <strong>Recibir pedidos por el enlace</strong>
+                  <span>
+                    Si lo desactivas, tu enlace muestra un aviso y no recibe pedidos nuevos. Los que ya tienes se
+                    conservan.
+                  </span>
+                </span>
+              </label>
+
+              {enlacePedidos && (
+                <div>
+                  <div className="etiqueta-seccion">Tu enlace para pedir</div>
+                  <div className="flex gap-8 envolver" style={{ marginTop: 6, alignItems: 'center' }}>
+                    <div className="url-caja" style={{ minWidth: 180 }}>
+                      <code>{enlacePedidos}</code>
+                    </div>
+                    <div className="flex gap-6 envolver">
+                      <Boton
+                        variante="secundario"
+                        tamano="sm"
+                        icono={Copy}
+                        onClick={async () => {
+                          const ok = await copiarTexto(enlacePedidos);
+                          setCopiado(ok);
+                          if (ok) toast.exito('Enlace de pedidos copiado.');
+                          else toast.error('No pudimos copiar el enlace.');
+                        }}
+                      >
+                        {copiado ? 'Copiado' : 'Copiar'}
+                      </Boton>
+                      <Boton variante="secundario" tamano="sm" icono={Share2} onClick={compartirEnlace}>
+                        Compartir
+                      </Boton>
+                    </div>
+                  </div>
+                  {!pedidosActivo && (
+                    <span className="campo-ayuda" style={{ display: 'block', marginTop: 6 }}>
+                      Ahora está desactivado: activa “Recibir pedidos por el enlace” para que tus clientes puedan pedir.
+                    </span>
+                  )}
+                </div>
               )}
             </div>
           </div>

@@ -4,18 +4,22 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   BellRing,
+  Copy,
   Info,
   Megaphone,
   MessageCircle,
   Plus,
+  Share2,
+  ShoppingBag,
   Sparkles,
   Users,
 } from 'lucide-react';
-import { api, mensajeError } from '../../lib/api';
+import { api, mensajeError, urlPedidosPanaderia } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { fechaCorta } from '../../lib/fechas';
-import { useTitulo } from '../../lib/hooks';
+import { copiarTexto, useTitulo } from '../../lib/hooks';
 import { pesos, porcentaje, mostrarWhatsapp } from '../../lib/formato';
-import type { Campana, Cliente, DetalleCampana, Producto, ProductoDetalle } from '../../lib/tipos';
+import type { Campana, Cliente, ConfigCuenta, DetalleCampana, Producto, ProductoDetalle } from '../../lib/tipos';
 import {
   Alerta,
   Badge,
@@ -41,14 +45,51 @@ interface RespuestaCampanas {
 
 export function PaginaPromociones() {
   useTitulo('Promociones');
+  const { usuario } = useAuth();
+  const toast = useToast();
   const [nuevaAbierta, setNuevaAbierta] = useState(false);
+  const [copiadoEnlace, setCopiadoEnlace] = useState(false);
 
   const campanas = useQuery({
     queryKey: ['campanas'],
     queryFn: () => api.get<RespuestaCampanas>('/app/campanas'),
   });
+  const config = useQuery({
+    queryKey: ['config'],
+    queryFn: () => api.get<{ config: ConfigCuenta }>('/app/config'),
+  });
 
   const d = campanas.data;
+  const cuentaId = usuario?.cuenta?.id ?? '';
+  const nombreCuenta = usuario?.cuenta?.nombre ?? 'Mi panadería';
+  const enlacePedidos = cuentaId ? urlPedidosPanaderia(cuentaId) : '';
+  const pedidosActivos = Boolean(
+    config.data?.config.pedidos_remotos_activo && config.data?.config.whatsapp_pedidos,
+  );
+
+  const copiarEnlacePedidos = async () => {
+    const ok = await copiarTexto(enlacePedidos);
+    setCopiadoEnlace(ok);
+    if (ok) toast.exito('Enlace de pedidos copiado.');
+    else toast.error('No pudimos copiar el enlace.');
+  };
+
+  const compartirEnlacePedidos = async () => {
+    if (!enlacePedidos) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: nombreCuenta,
+          text: '¿Quieres apartar productos para recoger? Pide aquí:',
+          url: enlacePedidos,
+        });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError') return;
+      }
+    }
+    await copiarEnlacePedidos();
+  };
 
   return (
     <div className="pagina">
@@ -98,9 +139,44 @@ export function PaginaPromociones() {
 
           <Truco>
             <strong>¿Cómo funciona?</strong> Armas la campaña con el producto, la cantidad de sobrantes y el precio
-            especial. Luego abres cada chat de WhatsApp con el mensaje listo (incluye el enlace para darse de baja) y
-            marcas “Ya envié” cuando lo hayas mandado. Al final anotas cuántas unidades vendiste y verás tu utilidad.
+            especial. Luego abres cada chat de WhatsApp con el mensaje listo (incluye tu enlace de pedidos para recoger,
+            si está activo, y el enlace para darse de baja) y marcas “Ya envié” cuando lo hayas mandado. Al final anotas
+            cuántas unidades vendiste y verás tu utilidad.
           </Truco>
+
+          {enlacePedidos && (
+            <section className="tarjeta">
+              <div className="tarjeta-cabecera">
+                <h3>
+                  <ShoppingBag size={19} aria-hidden /> Tu enlace para pedir y recoger
+                </h3>
+                <Badge tipo={pedidosActivos ? 'ok' : 'neutro'}>{pedidosActivos ? 'Activo' : 'Pausado'}</Badge>
+              </div>
+              <div className="flex gap-8 envolver" style={{ alignItems: 'center' }}>
+                <div className="url-caja" style={{ minWidth: 200 }}>
+                  <code>{enlacePedidos}</code>
+                </div>
+                <div className="flex gap-6 envolver">
+                  <Boton variante="secundario" tamano="sm" icono={Copy} onClick={copiarEnlacePedidos}>
+                    {copiadoEnlace ? 'Copiado' : 'Copiar enlace'}
+                  </Boton>
+                  <Boton variante="secundario" tamano="sm" icono={Share2} onClick={compartirEnlacePedidos}>
+                    Compartir
+                  </Boton>
+                </div>
+              </div>
+              <p className="mas-pequeno texto-2" style={{ marginTop: 8, marginBottom: 0 }}>
+                Cada mensaje de promoción agrega este enlace automáticamente antes del enlace de baja, con el texto
+                “¿Quieres apartar productos para recoger? Pide aquí: …”. Compártelo también en estados de WhatsApp, tus
+                redes, Google Maps y respuestas rápidas.{' '}
+                {!pedidosActivos && (
+                  <>
+                    Ahora está pausado; <Link to="/app/ajustes">actívalo en Ajustes</Link>.
+                  </>
+                )}
+              </p>
+            </section>
+          )}
 
           {d.campanas.length === 0 ? (
             <div className="tarjeta">

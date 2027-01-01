@@ -32,13 +32,18 @@ export function rutasInicio(db: BaseDatos): Router {
     const pedidosFilas = await db.query(
       `SELECT id, codigo, cliente_nombre, fecha_recogida, hora_recogida, estado, pago_estado, medio_pago, total, origen
        FROM pedidos
-       WHERE cuenta_id = $1 AND estado IN ('pendiente', 'listo')
-       ORDER BY fecha_recogida ASC, hora_recogida ASC NULLS LAST, creado_en ASC
+       WHERE cuenta_id = $1 AND estado IN ('por_confirmar', 'pendiente', 'listo')
+       ORDER BY CASE estado WHEN 'por_confirmar' THEN 0 ELSE 1 END,
+                fecha_recogida ASC, hora_recogida ASC NULLS LAST, creado_en ASC
        LIMIT 6`,
       [ctx.cuentaId],
     );
     const pedidosTotalFila = await db.query(
-      `SELECT COUNT(*)::int AS n FROM pedidos WHERE cuenta_id = $1 AND estado IN ('pendiente', 'listo')`,
+      `SELECT COUNT(*)::int AS n FROM pedidos WHERE cuenta_id = $1 AND estado IN ('por_confirmar', 'pendiente', 'listo')`,
+      [ctx.cuentaId],
+    );
+    const pedidosPorConfirmarFila = await db.query(
+      `SELECT COUNT(*)::int AS n FROM pedidos WHERE cuenta_id = $1 AND estado = 'por_confirmar'`,
       [ctx.cuentaId],
     );
 
@@ -114,6 +119,7 @@ export function rutasInicio(db: BaseDatos): Router {
       meta: esDueno ? meta : null,
       pedidos_en_cola: {
         total: aNumero(pedidosTotalFila[0]?.n),
+        por_confirmar: aNumero(pedidosPorConfirmarFila[0]?.n),
         items: pedidosFilas.map((p) => ({
           id: p.id,
           codigo: p.codigo,

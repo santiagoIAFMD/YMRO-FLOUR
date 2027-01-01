@@ -32,10 +32,14 @@ export function conflict(message: string, extra?: Record<string, unknown>): Http
   return new HttpError(409, message, 'CONFLICTO', extra);
 }
 
+function cualidad(campo: string, masculino: 'corto' | 'largo'): string {
+  return /^la\s/i.test(campo.trim()) ? masculino.replace(/o$/, 'a') : masculino;
+}
+
 export function textoRequerido(valor: unknown, campo: string, min = 2, max = 120): string {
   const texto = typeof valor === 'string' ? valor.trim().replace(/\s+/g, ' ') : '';
-  if (texto.length < min) throw badRequest(`Falta ${campo} (mínimo ${min} caracteres).`);
-  if (texto.length > max) throw badRequest(`${campo} es demasiado largo (máximo ${max} caracteres).`);
+  if (texto.length < min) throw badRequest(`Falta ${campo}.`);
+  if (texto.length > max) throw badRequest(`${campo} es demasiado ${cualidad(campo, 'largo')}.`);
   return texto;
 }
 
@@ -44,6 +48,20 @@ export function textoOpcional(valor: unknown, max = 300): string | null {
   const texto = String(valor).trim();
   if (!texto) return null;
   return texto.slice(0, max);
+}
+
+/**
+ * Texto opcional con límites reales (sin recortar en silencio): si viene, debe
+ * medir entre `min` y `max` caracteres. Vacío, null o undefined → null.
+ */
+export function textoOpcionalEstricto(valor: unknown, campo: string, min: number, max: number): string | null {
+  if (valor === null || valor === undefined) return null;
+  if (typeof valor !== 'string') throw badRequest(`${campo} debe ser texto.`);
+  const texto = valor.trim().replace(/\s+/g, ' ');
+  if (!texto) return null;
+  if (texto.length < min) throw badRequest(`${campo} es demasiado ${cualidad(campo, 'corto')}.`);
+  if (texto.length > max) throw badRequest(`${campo} es demasiado ${cualidad(campo, 'largo')}.`);
+  return texto;
 }
 
 export function numeroRequerido(valor: unknown, campo: string, opciones: { min?: number; max?: number; entero?: boolean } = {}): number {

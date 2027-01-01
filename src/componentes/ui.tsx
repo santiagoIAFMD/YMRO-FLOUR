@@ -85,19 +85,30 @@ interface PropsHoja {
   children: ReactNode;
   pie?: ReactNode;
   ancho?: 'normal' | 'ancha' | 'estrecha';
+  /** Permite desactivar Escape cuando hay otra hoja encima (por ejemplo, un paso de pago). */
+  cerrarConEscape?: boolean;
 }
 
-export function Hoja({ abierto, onCerrar, titulo, subtitulo, children, pie, ancho = 'normal' }: PropsHoja) {
+export function Hoja({
+  abierto,
+  onCerrar,
+  titulo,
+  subtitulo,
+  children,
+  pie,
+  ancho = 'normal',
+  cerrarConEscape = true,
+}: PropsHoja) {
   useBloquearScroll(abierto);
 
   useEffect(() => {
-    if (!abierto) return;
+    if (!abierto || !cerrarConEscape) return;
     const alTeclear = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCerrar();
     };
     window.addEventListener('keydown', alTeclear);
     return () => window.removeEventListener('keydown', alTeclear);
-  }, [abierto, onCerrar]);
+  }, [abierto, cerrarConEscape, onCerrar]);
 
   if (!abierto) return null;
   return createPortal(
@@ -170,26 +181,58 @@ export function Campo({ etiqueta, requerido, ayuda, error, children, htmlFor }: 
   );
 }
 
-/** Envuelve un input con el prefijo "$" y el sufijo opcional. */
+/** "5000" → "5.000": separador de miles solo para mostrar en pantalla. */
+export function formatearMiles(texto: string): string {
+  const digitos = texto.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  if (!digitos) return '';
+  return digitos.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/**
+ * Envuelve un input con el prefijo "$" y el sufijo opcional.
+ * Por defecto separa miles mientras se escribe (5000 → 5.000) y entrega el texto
+ * formateado; quien lo use lo convierte con `aNumeroTexto` antes de enviarlo.
+ * Con `miles={false}` queda libre para cantidades con decimales (recetas).
+ */
 export function DineroInput({
   valor,
   onCambiar,
   sufijo,
+  miles = true,
+  maxDigitos = 12,
+  onFocus,
   ...resto
 }: {
   valor: string;
   onCambiar: (valor: string) => void;
   sufijo?: string;
-} & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
+  miles?: boolean;
+  maxDigitos?: number;
+  onFocus?: React.FocusEventHandler<HTMLInputElement>;
+} & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onFocus'>) {
+  // Si el estado trae "5000" sin formato, se muestra "5.000"; si ya viene formateado, se deja igual.
+  const mostrado = miles && /^\d+$/.test(valor) ? formatearMiles(valor) : valor;
   return (
     <div className="prefijo">
       <span>$</span>
       <input
         className="control"
-        inputMode="decimal"
+        inputMode={miles ? 'numeric' : 'decimal'}
         autoComplete="off"
-        value={valor}
-        onChange={(e) => onCambiar(e.target.value.replace(/[^\d.,]/g, ''))}
+        value={mostrado}
+        onFocus={(e) => {
+          e.currentTarget.select();
+          onFocus?.(e);
+        }}
+        onChange={(e) => {
+          const crudo = e.target.value;
+          if (miles) {
+            const digitos = crudo.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, maxDigitos);
+            onCambiar(digitos ? formatearMiles(digitos) : '');
+          } else {
+            onCambiar(crudo.replace(/[^\d.,]/g, ''));
+          }
+        }}
         {...resto}
       />
       {sufijo && <span className="sufijo">{sufijo}</span>}
@@ -197,10 +240,12 @@ export function DineroInput({
   );
 }
 
-/** Convierte "12.500,50" o "12500.5" a número (acepta ambos separadores). */
+/** Convierte "12.500,50", "5.000" o "12500.5" a número (acepta separador de miles). */
 export function aNumeroTexto(texto: string): number {
   const limpio = texto.trim().replace(/\s/g, '');
   if (!limpio) return NaN;
+  // Solo puntos con grupos de 3: es separador de miles ("5.000" → 5000).
+  if (/^\d{1,3}(\.\d{3})+$/.test(limpio)) return Number(limpio.replace(/\./g, ''));
   if (limpio.includes(',') && limpio.includes('.')) {
     // El último separador es el decimal.
     if (limpio.lastIndexOf(',') > limpio.lastIndexOf('.')) return Number(limpio.replace(/\./g, '').replace(',', '.'));
@@ -342,10 +387,13 @@ export function Segmentado<T extends string>({
 export function NavegadorSemana({
   semana,
   onCambiar,
+  sinFuturo,
 }: {
   /** Cualquier fecha de la semana visible. */
   semana: string;
   onCambiar: (nuevaFecha: string) => void;
+  /** Desactiva el botón de semana siguiente cuando ya se está en la semana actual. */
+  sinFuturo?: boolean;
 }) {
   const inicio = lunesDe(semana);
   const fin = sumarDias(inicio, 6);
@@ -359,7 +407,13 @@ export function NavegadorSemana({
       <span className="nav-texto">
         {fechaCorta(inicio, otroAnio)} – {fechaCorta(fin, otroAnio)}
       </span>
-      <button type="button" className="nav-btn" onClick={() => onCambiar(sumarDias(inicio, 7))} aria-label="Semana siguiente">
+      <button
+        type="button"
+        className="nav-btn"
+        onClick={() => onCambiar(sumarDias(inicio, 7))}
+        aria-label="Semana siguiente"
+        disabled={Boolean(sinFuturo && inicio >= inicioActual)}
+      >
         <ChevronRight size={18} />
       </button>
       {inicio !== inicioActual && (
@@ -374,10 +428,13 @@ export function NavegadorSemana({
 export function NavegadorPeriodo({
   periodo,
   onCambiar,
+  sinFuturo,
 }: {
   /** Periodo AAAA-MM. */
   periodo: string;
   onCambiar: (nuevoPeriodo: string) => void;
+  /** Desactiva el botón de mes siguiente cuando ya se está en el mes actual. */
+  sinFuturo?: boolean;
 }) {
   const actual = periodoActual();
   return (
@@ -385,10 +442,16 @@ export function NavegadorPeriodo({
       <button type="button" className="nav-btn" onClick={() => onCambiar(desplazarPeriodo(periodo, -1))} aria-label="Mes anterior">
         <ChevronLeft size={18} />
       </button>
-      <span className="nav-texto" style={{ textTransform: 'capitalize', padding: '0 12px' }}>
+      <span className="nav-texto nav-texto-mes" style={{ padding: '0 12px' }}>
         {nombreMes(periodo)}
       </span>
-      <button type="button" className="nav-btn" onClick={() => onCambiar(desplazarPeriodo(periodo, 1))} aria-label="Mes siguiente">
+      <button
+        type="button"
+        className="nav-btn"
+        onClick={() => onCambiar(desplazarPeriodo(periodo, 1))}
+        aria-label="Mes siguiente"
+        disabled={Boolean(sinFuturo && periodo >= actual)}
+      >
         <ChevronRight size={18} />
       </button>
       {periodo !== actual && (

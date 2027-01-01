@@ -14,7 +14,7 @@ import {
 import { api, mensajeError, qs } from '../../lib/api';
 import { fechaCorta, hoyBogota, sumarDias } from '../../lib/fechas';
 import { useTitulo } from '../../lib/hooks';
-import { MEDIOS, etiquetaMedio, pesos, mostrarWhatsapp } from '../../lib/formato';
+import { MEDIOS, enlaceWhatsapp, etiquetaMedio, pesos, mostrarWhatsapp } from '../../lib/formato';
 import type { Pedido, PedidosRespuesta, Producto } from '../../lib/tipos';
 import {
   Alerta,
@@ -35,10 +35,12 @@ import { useToast } from '../../componentes/Toast';
 import { useConfirmar } from '../../componentes/Confirmar';
 import { fechaCortaConHoy } from './comunes';
 
-type Filtro = 'activos' | 'pendiente' | 'listo' | 'entregado' | 'cancelado' | 'todos';
+type Filtro = 'activos' | 'por_confirmar' | 'pendiente' | 'listo' | 'entregado' | 'cancelado' | 'todos';
 
 function tonoEstado(estado: string): 'ok' | 'aviso' | 'alerta' | 'info' | 'neutro' | 'marca' {
   switch (estado) {
+    case 'por_confirmar':
+      return 'marca';
     case 'pendiente':
       return 'aviso';
     case 'listo':
@@ -74,7 +76,7 @@ export function PaginaPedidos() {
           <span className="etiqueta-seccion">Día a día</span>
           <h1>Pedidos para recoger</h1>
           <p className="cabecera-pagina-sub">
-            Pedidos de mostrador, llamada o WhatsApp, listos para entregar.
+            Pedidos por enlace, mostrador, llamada o WhatsApp. Confirma los del enlace antes de prepararlos.
           </p>
         </div>
         <div className="cabecera-pagina-acciones">
@@ -84,6 +86,21 @@ export function PaginaPedidos() {
         </div>
       </header>
 
+      {c && c.por_confirmar > 0 && filtro !== 'por_confirmar' && (
+        <Alerta tipo="aviso">
+          <strong>{c.por_confirmar} pedido(s) por confirmar</strong> desde tu enlace de pedidos. Revísalos y confírmalos
+          o recházalos.{' '}
+          <button
+            type="button"
+            className="enlace-boton"
+            style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', font: 'inherit', fontWeight: 700 }}
+            onClick={() => setFiltro('por_confirmar')}
+          >
+            Ver por confirmar
+          </button>
+        </Alerta>
+      )}
+
       <div className="flex entre envolver">
         <Segmentado<Filtro>
           ariaLabel="Filtrar pedidos por estado"
@@ -91,6 +108,7 @@ export function PaginaPedidos() {
           onCambiar={setFiltro}
           opciones={[
             { valor: 'activos', etiqueta: 'En cola', conteo: c?.activos },
+            { valor: 'por_confirmar', etiqueta: 'Por confirmar', conteo: c?.por_confirmar },
             { valor: 'pendiente', etiqueta: 'Pendientes', conteo: c?.pendiente },
             { valor: 'listo', etiqueta: 'Listos', conteo: c?.listo },
             { valor: 'entregado', etiqueta: 'Entregados', conteo: c?.entregado },
@@ -115,14 +133,18 @@ export function PaginaPedidos() {
             <h3>
               {filtro === 'activos'
                 ? 'No hay pedidos en cola'
-                : filtro === 'todos'
-                  ? 'Todavía no tienes pedidos'
-                  : 'No hay pedidos con ese estado'}
+                : filtro === 'por_confirmar'
+                  ? 'No tienes pedidos por confirmar'
+                  : filtro === 'todos'
+                    ? 'Todavía no tienes pedidos'
+                    : 'No hay pedidos con ese estado'}
             </h3>
             <p>
               {filtro === 'activos'
-                ? 'Cuando anotes un pedido de mostrador, llamada o WhatsApp, aparecerá aquí.'
-                : 'Prueba con otro filtro o crea un pedido nuevo desde el mostrador.'}
+                ? 'Cuando recibas un pedido por tu enlace, mostrador o WhatsApp, aparecerá aquí.'
+                : filtro === 'por_confirmar'
+                  ? 'Los pedidos que hagan tus clientes desde el enlace público aparecerán aquí para que los confirmes o rechaces.'
+                  : 'Prueba con otro filtro o crea un pedido nuevo desde el mostrador.'}
             </p>
             <Boton variante="secundario" icono={Plus} onClick={() => setNuevoAbierto(true)}>
               Anotar pedido de mostrador
@@ -147,14 +169,17 @@ function TarjetaPedido({ pedido: p, hoy, onEntregar }: { pedido: Pedido; hoy: st
   const toast = useToast();
   const qc = useQueryClient();
   const confirmar = useConfirmar();
-  const [ocupado, setOcupado] = useState<'listo' | 'cancelado' | null>(null);
+  const [ocupado, setOcupado] = useState<'pendiente' | 'listo' | 'cancelado' | null>(null);
 
-  const cambiarEstado = async (estado: 'listo' | 'cancelado') => {
+  const cambiarEstado = async (estado: 'pendiente' | 'listo' | 'cancelado') => {
+    const esRechazo = estado === 'cancelado' && p.estado === 'por_confirmar';
     if (estado === 'cancelado') {
       const ok = await confirmar({
-        titulo: `¿Cancelar el pedido ${p.codigo}?`,
-        texto: `El pedido de ${p.cliente_nombre} quedará cancelado y no sumará a la caja. Esta acción no se puede deshacer.`,
-        textoConfirmar: 'Sí, cancelar pedido',
+        titulo: esRechazo ? `¿Rechazar el pedido ${p.codigo}?` : `¿Cancelar el pedido ${p.codigo}?`,
+        texto: esRechazo
+          ? `El pedido de ${p.cliente_nombre} quedará rechazado y no sumará a la caja. Si falta algún producto, puedes escribirle por WhatsApp antes de rechazarlo.`
+          : `El pedido de ${p.cliente_nombre} quedará cancelado y no sumará a la caja. Esta acción no se puede deshacer.`,
+        textoConfirmar: esRechazo ? 'Sí, rechazar pedido' : 'Sí, cancelar pedido',
         textoCancelar: 'Volver',
         peligro: true,
       });
@@ -163,7 +188,15 @@ function TarjetaPedido({ pedido: p, hoy, onEntregar }: { pedido: Pedido; hoy: st
     setOcupado(estado);
     try {
       await api.patch(`/app/pedidos/${p.id}/estado`, { estado });
-      toast.exito(estado === 'listo' ? `Pedido ${p.codigo} marcado como listo.` : `Pedido ${p.codigo} cancelado.`);
+      toast.exito(
+        estado === 'pendiente'
+          ? `Pedido ${p.codigo} confirmado y en cola.`
+          : estado === 'listo'
+            ? `Pedido ${p.codigo} marcado como listo.`
+            : esRechazo
+              ? `Pedido ${p.codigo} rechazado.`
+              : `Pedido ${p.codigo} cancelado.`,
+      );
       await qc.invalidateQueries();
     } catch (err) {
       toast.error(mensajeError(err));
@@ -172,7 +205,7 @@ function TarjetaPedido({ pedido: p, hoy, onEntregar }: { pedido: Pedido; hoy: st
     }
   };
 
-  const activo = p.estado === 'pendiente' || p.estado === 'listo';
+  const activo = p.estado === 'por_confirmar' || p.estado === 'pendiente' || p.estado === 'listo';
   const esHoy = p.fecha_recogida === hoy;
   const atrasado = activo && p.fecha_recogida < hoy;
 
@@ -183,6 +216,7 @@ function TarjetaPedido({ pedido: p, hoy, onEntregar }: { pedido: Pedido; hoy: st
           <div className="flex gap-8 envolver">
             <span className="pedido-codigo">{p.codigo}</span>
             <Badge tipo={tonoEstado(p.estado)}>{etiquetaEstado(p.estado)}</Badge>
+            {p.origen === 'publico' && <Badge tipo="info">Pedido por enlace</Badge>}
           </div>
         </div>
         <div className="derecha">
@@ -230,6 +264,13 @@ function TarjetaPedido({ pedido: p, hoy, onEntregar }: { pedido: Pedido; hoy: st
           )}
         </div>
 
+        {p.estado === 'por_confirmar' && (
+          <p className="mas-pequeno texto-2" style={{ margin: 0 }}>
+            Lo hizo el cliente desde tu enlace público. Confírmalo para pasarlo a la cola o recházalo si no puedes
+            cumplirlo.
+          </p>
+        )}
+
         <div className="pedido-items">
           {p.items.map((i) => (
             <div key={i.id}>
@@ -248,31 +289,68 @@ function TarjetaPedido({ pedido: p, hoy, onEntregar }: { pedido: Pedido; hoy: st
 
       {activo && (
         <div className="pedido-card-pie">
-          {p.estado === 'pendiente' && (
-            <Boton
-              variante="secundario"
-              icono={PackageCheck}
-              cargando={ocupado === 'listo'}
-              disabled={ocupado !== null}
-              onClick={() => cambiarEstado('listo')}
-            >
-              Marcar listo
-            </Boton>
+          {p.estado === 'por_confirmar' ? (
+            <>
+              <Boton
+                variante="primario"
+                icono={CheckCheck}
+                cargando={ocupado === 'pendiente'}
+                disabled={ocupado !== null}
+                onClick={() => cambiarEstado('pendiente')}
+              >
+                Confirmar
+              </Boton>
+              {p.cliente_whatsapp && (
+                <a
+                  className="btn btn-secundario"
+                  href={enlaceWhatsapp(p.cliente_whatsapp, mensajeWhatsappCliente(p))}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MessageCircle size={16} aria-hidden /> Escribir por WhatsApp
+                </a>
+              )}
+              <Boton
+                variante="peligro-suave"
+                tamano="sm"
+                icono={XCircle}
+                cargando={ocupado === 'cancelado'}
+                disabled={ocupado !== null}
+                onClick={() => cambiarEstado('cancelado')}
+                aria-label={`Rechazar pedido ${p.codigo}`}
+              >
+                Rechazar
+              </Boton>
+            </>
+          ) : (
+            <>
+              {p.estado === 'pendiente' && (
+                <Boton
+                  variante="secundario"
+                  icono={PackageCheck}
+                  cargando={ocupado === 'listo'}
+                  disabled={ocupado !== null}
+                  onClick={() => cambiarEstado('listo')}
+                >
+                  Marcar listo
+                </Boton>
+              )}
+              <Boton variante="primario" icono={CheckCheck} onClick={onEntregar} disabled={ocupado !== null}>
+                Entregar
+              </Boton>
+              <Boton
+                variante="peligro-suave"
+                tamano="sm"
+                icono={XCircle}
+                cargando={ocupado === 'cancelado'}
+                disabled={ocupado !== null}
+                onClick={() => cambiarEstado('cancelado')}
+                aria-label={`Cancelar pedido ${p.codigo}`}
+              >
+                Cancelar
+              </Boton>
+            </>
           )}
-          <Boton variante="primario" icono={CheckCheck} onClick={onEntregar} disabled={ocupado !== null}>
-            Entregar
-          </Boton>
-          <Boton
-            variante="peligro-suave"
-            tamano="sm"
-            icono={XCircle}
-            cargando={ocupado === 'cancelado'}
-            disabled={ocupado !== null}
-            onClick={() => cambiarEstado('cancelado')}
-            aria-label={`Cancelar pedido ${p.codigo}`}
-          >
-            Cancelar
-          </Boton>
         </div>
       )}
       {p.estado === 'entregado' && (
@@ -296,8 +374,16 @@ function TarjetaPedido({ pedido: p, hoy, onEntregar }: { pedido: Pedido; hoy: st
   );
 }
 
+function mensajeWhatsappCliente(p: Pedido): string {
+  const resumen = p.items.map((i) => `${i.cantidad} × ${i.nombre_producto}`).join(', ');
+  const cuando = `${fechaCortaConHoy(p.fecha_recogida)}${p.hora_recogida ? ` a las ${p.hora_recogida}` : ''}`;
+  return `Hola ${p.cliente_nombre}, te saluda la panadería por tu pedido ${p.codigo} (${resumen}) para recoger ${cuando}. Estamos revisando tu pedido: si falta algún producto, te ofrecemos cambiarlo por otro de igual valor o quitarlo del pedido. ¿Qué prefieres?`;
+}
+
 function etiquetaEstado(estado: string): string {
   switch (estado) {
+    case 'por_confirmar':
+      return 'Por confirmar';
     case 'pendiente':
       return 'Pendiente';
     case 'listo':

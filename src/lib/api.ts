@@ -108,6 +108,11 @@ export function urlPublicaPanaderia(cuentaId: string): string {
   return `${urlBasePublica()}/r/${cuentaId}`;
 }
 
+/** Enlace público para hacer pedidos y recoger en la panadería. */
+export function urlPedidosPanaderia(cuentaId: string): string {
+  return `${urlBasePublica()}/p/${cuentaId}`;
+}
+
 export function urlBaja(tokenBaja: string): string {
   return `${urlBasePublica()}/baja/${tokenBaja}`;
 }

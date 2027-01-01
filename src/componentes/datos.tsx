@@ -87,13 +87,22 @@ export function ListaCantidades({
   );
 }
 
-/** Barras de ventas vs. gastos por día de la semana. */
+/** Barras de ventas vs. gastos por día (semana, mes o rango de días). */
 export function GraficaSemana({
   dias,
   compacta,
+  etiquetaDia,
+  cadaEtiquetas,
+  densa,
 }: {
   dias: Array<{ fecha: string; ventas: number; gastos: number }>;
   compacta?: boolean;
+  /** Etiqueta bajo cada barra; por defecto "Hoy" o el día de la semana. */
+  etiquetaDia?: (fecha: string, indice: number) => string;
+  /** Muestra la etiqueta solo cada N barras (para meses). */
+  cadaEtiquetas?: number;
+  /** Barras más delgadas cuando hay muchos días (mes). */
+  densa?: boolean;
 }) {
   const maximo = Math.max(1, ...dias.map((d) => Math.max(d.ventas, d.gastos)));
   const hoy = hoyBogota();
@@ -103,7 +112,13 @@ export function GraficaSemana({
 
   return (
     <div className="columna gap-8">
-      <div className="mini-barras" style={compacta ? { height: 118 } : undefined}>
+      <div
+        className={cx('mini-barras', densa && 'mini-barras-densa')}
+        style={{
+          ...(compacta ? { height: 118 } : null),
+          gridTemplateColumns: `repeat(${Math.max(1, dias.length)}, minmax(0, 1fr))`,
+        }}
+      >
         {dias.map((d, i) => {
           const altV = d.ventas > 0 ? Math.max(4, (d.ventas / maximo) * 100) : 2;
           const altG = d.gastos > 0 ? Math.max(4, (d.gastos / maximo) * 100) : 2;
@@ -111,6 +126,12 @@ export function GraficaSemana({
           // En los extremos el globo se alinea al borde para que no se salga de la tarjeta.
           const posicion =
             i === 0 ? 'translate(-8%, -100%)' : i === total - 1 ? 'translate(-92%, -100%)' : 'translate(-50%, -100%)';
+          const mostrarEtiqueta = !cadaEtiquetas || i % cadaEtiquetas === 0 || i === dias.length - 1;
+          const etiqueta = etiquetaDia
+            ? etiquetaDia(d.fecha, i)
+            : esHoy
+              ? 'Hoy'
+              : diaCorto(diaSemanaISO(d.fecha));
           return (
             <button
               key={d.fecha}
@@ -136,7 +157,7 @@ export function GraficaSemana({
                 <span className="pista pista-venta" style={{ height: `${altV}%` }} />
                 <span className="pista pista-gasto" style={{ height: `${altG}%` }} />
               </span>
-              <span className="mini-barra-dia">{esHoy ? 'Hoy' : diaCorto(diaSemanaISO(d.fecha))}</span>
+              <span className="mini-barra-dia">{mostrarEtiqueta ? etiqueta : '\u00A0'}</span>
             </button>
           );
         })}

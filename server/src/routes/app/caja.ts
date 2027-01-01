@@ -7,7 +7,7 @@ import {
   notFound,
   numeroRequerido,
   redondear,
-  textoOpcional,
+  textoOpcionalEstricto,
   textoRequerido,
   unoDe,
 } from '../../lib/errores';
@@ -34,6 +34,19 @@ function fechaDeCuerpo(valor: unknown, nombre = 'La fecha'): string {
   if (!esFechaISO(fecha)) throw badRequest(`${nombre} no es válida.`);
   if (fecha > hoy) throw badRequest(`${nombre} no puede ser futura.`);
   return fecha;
+}
+
+/**
+ * La venta de mostrador se registra el mismo día (hora de Bogotá): no se aceptan
+ * fechas anteriores ni futuras. Si no viene, se usa hoy.
+ */
+function fechaVenta(valor: unknown): string {
+  const hoy = hoyBogota();
+  if (valor === undefined || valor === null || valor === '') return hoy;
+  if (!esFechaISO(valor)) throw badRequest('La fecha de la venta no es válida.');
+  if (valor < hoy) throw badRequest('La fecha de la venta no puede ser anterior a hoy.');
+  if (valor > hoy) throw badRequest('La fecha de la venta no puede ser futura; debe ser la de hoy.');
+  return valor;
 }
 
 export function mapearGasto(g: Record<string, any>) {
@@ -91,14 +104,40 @@ export function rutasCaja(db: BaseDatos): Router {
     res.json(resumen);
   });
 
+  // Catálogo completo (solo productos activos) para el registro ágil de ventas.
+  router.get('/caja/productos-venta', requiereSesion, async (req, res) => {
+    const ctx = contextoUsuario(req);
+    const filas = await db.query(
+      `SELECT id, nombre, categoria, precio_venta
+       FROM productos
+       WHERE cuenta_id = $1 AND activo = true
+       ORDER BY CASE categoria
+                  WHEN 'panaderia' THEN 0
+                  WHEN 'reposteria' THEN 1
+                  WHEN 'bebida' THEN 2
+                  ELSE 3
+                END, nombre ASC`,
+      [ctx.cuentaId],
+    );
+    res.json({
+      productos: filas.map((p) => ({
+        id: p.id,
+        nombre: p.nombre,
+        categoria: p.categoria,
+        precio_venta: redondear(Number(p.precio_venta), 2),
+      })),
+    });
+  });
+
   router.post('/caja/ventas', requiereSesion, async (req, res) => {
     const ctx = contextoUsuario(req);
     const body = req.body ?? {};
-    const fecha = fechaDeCuerpo(body.fecha);
+    const fecha = fechaVenta(body.fecha);
     const medioPago = unoDe(body.medio_pago, MEDIOS_PAGO, 'El medio de pago');
-    const nota = textoOpcional(body.nota, 240);
+    const nota = textoOpcionalEstricto(body.nota, 'La nota de la venta', 3, 200);
     let items: ItemVentaEntrada[] | undefined;
     if (Array.isArray(body.items) && body.items.length > 0) {
+      if (body.items.length > 60) throw badRequest('La venta tiene demasiados productos (máximo 60).');
       items = body.items.map((i: any) => {
         const productoId = typeof i?.producto_id === 'string' ? i.producto_id : '';
         if (!productoId) throw badRequest('Hay un producto que no es válido.');
@@ -110,7 +149,9 @@ export function rutasCaja(db: BaseDatos): Router {
       });
     }
     const monto = items ? undefined : numeroRequerido(body.monto, 'El monto de la venta', { min: 1, max: 999999999 });
-    const descripcion = items ? null : textoOpcional(body.descripcion, 160) ?? 'Venta sin detalle';
+    const descripcion = items
+      ? null
+      : textoOpcionalEstricto(body.descripcion, 'La descripción de la venta', 4, 100) ?? 'Venta sin detalle';
 
     const resultado = await db.tx(async (tx) => {
       const venta = await crearVenta(tx, {
@@ -205,7 +246,7 @@ export function rutasCaja(db: BaseDatos): Router {
     }
     const monto = redondear(numeroRequerido(body.monto, 'El monto del fiado', { min: 1, max: 999999999 }), 2);
     const fecha = fechaDeCuerpo(body.fecha);
-    const nota = textoOpcional(body.nota, 240);
+    const nota = textoOpcionalEstricto(body.nota, 'La nota del fiado', 3, 200);
 
     const fiadoId = await db.tx(async (tx) => {
       const [fila] = await tx.query(

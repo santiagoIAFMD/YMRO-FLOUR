@@ -109,6 +109,8 @@ export function etiquetaOrigen(valor: string | null | undefined): string {
 
 export function etiquetaEstadoPedido(estado: string): string {
   switch (estado) {
+    case 'por_confirmar':
+      return 'Por confirmar';
     case 'pendiente':
       return 'Pendiente';
     case 'listo':

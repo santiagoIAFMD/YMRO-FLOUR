@@ -1,30 +1,39 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDownLeft,
+  ArrowLeft,
   ArrowUpRight,
+  BarChart3,
   CalendarRange,
+  Check,
   Download,
   FileSpreadsheet,
   HandCoins,
+  Minus,
   NotebookPen,
   Plus,
   Receipt,
+  Search,
   ShoppingBag,
   Wallet,
+  X,
 } from 'lucide-react';
 import { api, descargarArchivo, mensajeError, qs } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { fechaCorta, hoyBogota, lunesDe, sumarDias } from '../../lib/fechas';
 import { useTitulo } from '../../lib/hooks';
 import {
   CATEGORIAS_GASTO,
   MEDIOS,
   etiquetaCategoriaGasto,
+  etiquetaCategoriaProducto,
   etiquetaMedio,
   etiquetaOrigen,
   pesos,
 } from '../../lib/formato';
-import type { CajaResumen, CorteCaja, Fiado, Producto } from '../../lib/tipos';
+import type { CajaResumen, CorteCaja, Fiado, ProductoVentaCaja } from '../../lib/tipos';
 import {
   Alerta,
   Boton,
@@ -41,7 +50,7 @@ import {
   aNumeroTexto,
   cx,
 } from '../../componentes/ui';
-import { BarraDato, GraficaSemana, ListaCantidades } from '../../componentes/datos';
+import { BarraDato, GraficaSemana } from '../../componentes/datos';
 import { useToast } from '../../componentes/Toast';
 import { fechaCortaConHoy } from './comunes';
 
@@ -52,6 +61,8 @@ function rangoSemana(fecha: string): { desde: string; hasta: string } {
 
 export function PaginaCaja() {
   useTitulo('Caja');
+  const { usuario } = useAuth();
+  const esDueno = usuario?.rol === 'dueno';
   const [semana, setSemana] = useState(() => lunesDe(hoyBogota()));
   const [hoja, setHoja] = useState<'venta' | 'gasto' | 'fiado' | 'corte' | null>(null);
   const [fiadoAbono, setFiadoAbono] = useState<Fiado | null>(null);
@@ -80,13 +91,24 @@ export function PaginaCaja() {
           <p className="cabecera-pagina-sub">Anota tus ventas y gastos de la semana.</p>
         </div>
         <div className="cabecera-pagina-acciones">
+          {esDueno && (
+            <Link to="/app/estadisticas" className="btn btn-secundario">
+              <BarChart3 size={18} aria-hidden /> Estadísticas
+            </Link>
+          )}
           <Boton variante="secundario" icono={FileSpreadsheet} onClick={() => setHoja('corte')}>
             Corte de caja
           </Boton>
           <Boton variante="secundario" icono={NotebookPen} onClick={() => setHoja('gasto')}>
             Gasto
           </Boton>
-          <Boton variante="primario" icono={Plus} onClick={() => setHoja('venta')}>
+          <Boton
+            variante="primario"
+            tamano="lg"
+            className="btn-venta-principal"
+            icono={Plus}
+            onClick={() => setHoja('venta')}
+          >
             Registrar venta
           </Boton>
         </div>
@@ -224,7 +246,13 @@ export function PaginaCaja() {
                 <h3>Aún no hay movimientos</h3>
                 <p>Registra tu primera venta o gasto de la semana.</p>
                 <div className="flex envolver" style={{ justifyContent: 'center' }}>
-                  <Boton variante="primario" icono={Plus} onClick={() => setHoja('venta')}>
+                  <Boton
+                    variante="primario"
+                    tamano="lg"
+                    className="btn-venta-principal"
+                    icono={Plus}
+                    onClick={() => setHoja('venta')}
+                  >
                     Registrar venta
                   </Boton>
                   <Boton variante="secundario" icono={NotebookPen} onClick={() => setHoja('gasto')}>
@@ -346,73 +374,306 @@ export function PaginaCaja() {
 }
 
 /* ===================== Hoja: registrar venta ===================== */
+const CLAVE_SEGUIR_ABIERTA = 'ymro_venta_seguir_abierta';
+const MAX_UNIDADES_PRODUCTO = 999;
+const MAX_MONTO_VENTA = 999999999;
+const ORDEN_CATEGORIAS = ['panaderia', 'reposteria', 'bebida', 'otro'];
+
+interface UltimaVenta {
+  total: number;
+  cambio: number;
+}
+
+function redondear2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+/** Minúsculas y sin tildes, para buscar "alm" y encontrar "Almojábana". */
+function normalizarBusqueda(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+/** Busca coincidencias por prefijo (primero) y por texto contenido, sin importar tildes ni mayúsculas. */
+function buscarProductos(
+  productos: ProductoVentaCaja[],
+  consulta: string,
+): { filtrados: ProductoVentaCaja[]; sugerencias: ProductoVentaCaja[] } {
+  const q = normalizarBusqueda(consulta);
+  if (!q) return { filtrados: productos, sugerencias: [] };
+  const tokens = q.split(/\s+/).filter(Boolean);
+  const conPuntaje: Array<{ producto: ProductoVentaCaja; puntos: number; indice: number }> = [];
+  productos.forEach((producto, indice) => {
+    const nombre = normalizarBusqueda(producto.nombre);
+    const palabras = nombre.split(/\s+/);
+    let peor: number | null = null;
+    for (const token of tokens) {
+      let puntos: number | null = null;
+      if (nombre.startsWith(token)) puntos = 0;
+      else if (palabras.some((palabra) => palabra.startsWith(token))) puntos = 1;
+      else if (nombre.includes(token)) puntos = 2;
+      if (puntos === null) return;
+      peor = peor === null ? puntos : Math.max(peor, puntos);
+    }
+    conPuntaje.push({ producto, puntos: peor ?? 0, indice });
+  });
+  conPuntaje.sort((a, b) => a.puntos - b.puntos || a.indice - b.indice);
+  return {
+    filtrados: conPuntaje.map((c) => c.producto),
+    sugerencias: conPuntaje
+      .filter((c) => c.puntos <= 1)
+      .slice(0, 4)
+      .map((c) => c.producto),
+  };
+}
+
+function agruparProductos(productos: ProductoVentaCaja[]): Array<{ categoria: string; productos: ProductoVentaCaja[] }> {
+  const mapa = new Map<string, ProductoVentaCaja[]>();
+  for (const p of productos) {
+    const categoria = ORDEN_CATEGORIAS.includes(p.categoria) ? p.categoria : 'otro';
+    if (!mapa.has(categoria)) mapa.set(categoria, []);
+    mapa.get(categoria)!.push(p);
+  }
+  return ORDEN_CATEGORIAS.filter((c) => mapa.has(c)).map((categoria) => ({
+    categoria,
+    productos: mapa.get(categoria)!,
+  }));
+}
+
+/** Parte un nombre para resaltar la parte que coincide con la búsqueda. */
+function partirCoincidencia(nombre: string, consulta: string): { antes: string; coincide: string; despues: string } | null {
+  const q = normalizarBusqueda(consulta);
+  if (!q) return null;
+  const norma = normalizarBusqueda(nombre);
+  if (norma.length !== nombre.length) return null;
+  const i = norma.indexOf(q);
+  if (i < 0) return null;
+  return {
+    antes: nombre.slice(0, i),
+    coincide: nombre.slice(i, i + q.length),
+    despues: nombre.slice(i + q.length),
+  };
+}
+
+function NombreResaltado({ nombre, consulta }: { nombre: string; consulta: string }) {
+  const partes = partirCoincidencia(nombre, consulta);
+  if (!partes) return <>{nombre}</>;
+  return (
+    <>
+      {partes.antes}
+      <mark className="venta-coincidencia">{partes.coincide}</mark>
+      {partes.despues}
+    </>
+  );
+}
+
 function HojaVenta({ onCerrar }: { onCerrar: () => void }) {
   const toast = useToast();
   const qc = useQueryClient();
-  const hoy = hoyBogota();
+  const [paso, setPaso] = useState<'productos' | 'pago'>('productos');
   const [modo, setModo] = useState<'productos' | 'monto'>('productos');
   const [cantidades, setCantidades] = useState<Record<string, number>>({});
+  const [busqueda, setBusqueda] = useState('');
   const [monto, setMonto] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [medio, setMedio] = useState('efectivo');
-  const [fecha, setFecha] = useState(hoy);
+  const [fecha, setFecha] = useState(() => hoyBogota());
   const [nota, setNota] = useState('');
+  const [recibido, setRecibido] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [seguirAbierta, setSeguirAbierta] = useState(() => {
+    try {
+      return localStorage.getItem(CLAVE_SEGUIR_ABIERTA) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [ultimaVenta, setUltimaVenta] = useState<UltimaVenta | null>(null);
+  const buscadorRef = useRef<HTMLInputElement>(null);
 
   const productos = useQuery({
     queryKey: ['productos-venta'],
-    queryFn: () => api.get<{ productos: Producto[]; solo_venta: boolean }>('/app/productos'),
+    queryFn: () => api.get<{ productos: ProductoVentaCaja[] }>('/app/caja/productos-venta'),
   });
-  const lista = useMemo(() => (productos.data?.productos ?? []).filter((p) => p.activo !== false), [productos.data]);
+  const lista = useMemo(() => productos.data?.productos ?? [], [productos.data]);
+  const porId = useMemo(() => new Map(lista.map((p) => [p.id, p])), [lista]);
 
-  const lineas = Object.entries(cantidades).filter(([, n]) => n > 0);
-  const totalProductos = lineas.reduce((s, [id, n]) => s + (lista.find((p) => p.id === id)?.precio_venta ?? 0) * n, 0);
+  const lineas = useMemo(
+    () => Object.entries(cantidades).filter(([id, n]) => n > 0 && porId.has(id)),
+    [cantidades, porId],
+  );
   const unidades = lineas.reduce((s, [, n]) => s + n, 0);
+  const totalProductos = redondear2(
+    lineas.reduce((s, [id, n]) => s + (porId.get(id)?.precio_venta ?? 0) * n, 0),
+  );
+  const montoNum = aNumeroTexto(monto);
+  const total =
+    modo === 'productos'
+      ? totalProductos
+      : Number.isFinite(montoNum) && montoNum > 0
+        ? redondear2(montoNum)
+        : 0;
+
+  const { filtrados, sugerencias } = useMemo(() => buscarProductos(lista, busqueda), [lista, busqueda]);
+  const grupos = useMemo(() => agruparProductos(filtrados), [filtrados]);
+
+  const hoy = hoyBogota();
+
+  useEffect(() => {
+    if (paso === 'productos' && modo === 'productos' && ultimaVenta) buscadorRef.current?.focus();
+  }, [paso, modo, ultimaVenta]);
+
+  // En la ventana de pago, el total y el monto recibido se recalculan en vivo.
+  const recibidoTexto = recibido.trim();
+  const recibidoNum = recibidoTexto === '' ? NaN : aNumeroTexto(recibido);
+  const recibidoValido = Number.isFinite(recibidoNum) && recibidoNum > 0;
+  const insuficiente = recibidoValido && recibidoNum + 0.009 < total;
+  const cambioCalculado = recibidoValido && !insuficiente ? redondear2(recibidoNum - total) : 0;
 
   const cambiar = (id: string, n: number) =>
     setCantidades((prev) => {
       const copia = { ...prev };
-      if (n <= 0) delete copia[id];
-      else copia[id] = Math.min(999, n);
+      const valor = Math.max(0, Math.min(MAX_UNIDADES_PRODUCTO, Math.floor(n) || 0));
+      if (valor <= 0) delete copia[id];
+      else copia[id] = valor;
       return copia;
     });
 
-  const guardar = async (e: FormEvent) => {
-    e.preventDefault();
+  const limpiarBusqueda = () => {
+    setBusqueda('');
+    buscadorRef.current?.focus();
+  };
+
+  const cambiarSeguirAbierta = (valor: boolean) => {
+    setSeguirAbierta(valor);
+    try {
+      localStorage.setItem(CLAVE_SEGUIR_ABIERTA, valor ? '1' : '0');
+    } catch {
+      /* sin almacenamiento: solo queda para esta ventana */
+    }
+  };
+
+  const confirmar = () => {
     setError(null);
-    let body: Record<string, unknown>;
     if (modo === 'productos') {
       if (lineas.length === 0) {
         setError('Agrega al menos un producto a la venta.');
         return;
       }
-      body = {
-        items: lineas.map(([producto_id, cantidad]) => ({ producto_id, cantidad })),
-        medio_pago: medio,
-        fecha,
-        nota: nota.trim() || undefined,
-      };
+      if (lineas.length > 60) {
+        setError('Una venta no puede llevar tantos productos distintos.');
+        return;
+      }
     } else {
-      const valor = aNumeroTexto(monto);
-      if (!Number.isFinite(valor) || valor <= 0) {
+      if (!Number.isFinite(montoNum) || montoNum < 1) {
         setError('Escribe el monto de la venta.');
         return;
       }
-      body = {
-        monto: valor,
-        descripcion: descripcion.trim() || undefined,
-        medio_pago: medio,
-        fecha,
-      };
+      if (montoNum > MAX_MONTO_VENTA) {
+        setError('El monto de la venta es demasiado alto.');
+        return;
+      }
+      const texto = descripcion.trim();
+      if (texto && texto.length < 4) {
+        setError('La descripción es demasiado corta.');
+        return;
+      }
+      if (texto.length > 100) {
+        setError('La descripción es demasiado larga.');
+        return;
+      }
     }
+    setFecha(hoyBogota());
+    setRecibido('');
+    setPaso('pago');
+  };
+
+  const registrar = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const hoyActual = hoyBogota();
+    if (!fecha) {
+      setError('Escribe la fecha de la venta.');
+      return;
+    }
+    if (fecha !== hoyActual) {
+      setError(
+        fecha < hoyActual
+          ? 'La fecha de la venta no puede ser anterior a hoy.'
+          : 'La fecha de la venta no puede ser futura; debe ser la de hoy.',
+      );
+      return;
+    }
+    const notaTexto = nota.trim();
+    if (notaTexto && notaTexto.length < 3) {
+      setError('La nota es demasiado corta.');
+      return;
+    }
+    if (notaTexto.length > 200) {
+      setError('La nota es demasiado larga.');
+      return;
+    }
+    if (modo === 'productos') {
+      if (lineas.length === 0) {
+        setError('Agrega al menos un producto a la venta.');
+        return;
+      }
+    } else {
+      if (!Number.isFinite(montoNum) || montoNum < 1 || montoNum > MAX_MONTO_VENTA) {
+        setError('Revisa el monto de la venta.');
+        return;
+      }
+      const texto = descripcion.trim();
+      if (texto && (texto.length < 4 || texto.length > 100)) {
+        setError('Revisa la descripción de la venta.');
+        return;
+      }
+    }
+    if (recibidoTexto !== '') {
+      if (!recibidoValido) {
+        setError('Escribe un monto recibido válido.');
+        return;
+      }
+      if (insuficiente) {
+        setError(`Lo recibido no alcanza para el total: faltan ${pesos(total - recibidoNum)}.`);
+        return;
+      }
+    }
+
+    const body: Record<string, unknown> = { medio_pago: medio, fecha };
+    if (notaTexto) body.nota = notaTexto;
+    if (modo === 'productos') {
+      body.items = lineas.map(([producto_id, cantidad]) => ({ producto_id, cantidad }));
+    } else {
+      body.monto = redondear2(montoNum);
+      body.descripcion = descripcion.trim();
+    }
+
     setEnviando(true);
     try {
       const r = await api.post<{ venta: { total: number }; alerta: string | null }>('/app/caja/ventas', body);
+      const cambioEntregado = recibidoValido && recibidoNum + 0.009 >= r.venta.total ? redondear2(recibidoNum - r.venta.total) : 0;
+      await qc.invalidateQueries();
       toast.exito(`Venta registrada por ${pesos(r.venta.total)}.`);
       if (r.alerta) toast.info(r.alerta);
-      await qc.invalidateQueries();
-      onCerrar();
+      if (seguirAbierta) {
+        setUltimaVenta({ total: r.venta.total, cambio: cambioEntregado });
+        setCantidades({});
+        setBusqueda('');
+        setMonto('');
+        setDescripcion('');
+        setNota('');
+        setRecibido('');
+        setFecha(hoyBogota());
+        setError(null);
+        setPaso('productos');
+      } else {
+        onCerrar();
+      }
     } catch (err) {
       setError(mensajeError(err));
     } finally {
@@ -420,86 +681,350 @@ function HojaVenta({ onCerrar }: { onCerrar: () => void }) {
     }
   };
 
+  const filaProducto = (p: ProductoVentaCaja) => {
+    const n = cantidades[p.id] ?? 0;
+    return (
+      <div key={p.id} className={cx('publico-producto', 'venta-producto', n > 0 && 'venta-producto-activo')}>
+        <div className="crecer">
+          <div className="publico-producto-nombre">
+            <NombreResaltado nombre={p.nombre} consulta={busqueda} />
+          </div>
+          <div className="publico-producto-precio">
+            {pesos(p.precio_venta)}
+            {n > 0 && <span className="venta-producto-subtotal"> · subtotal {pesos(n * p.precio_venta)}</span>}
+          </div>
+        </div>
+        <div className="pasos-cantidad pasos-venta">
+          <button
+            type="button"
+            onClick={() => cambiar(p.id, n - 1)}
+            disabled={n <= 0}
+            aria-label={`Quitar uno de ${p.nombre}`}
+          >
+            <Minus size={16} aria-hidden />
+          </button>
+          <input
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            className="cantidad-campo"
+            value={n === 0 ? '' : String(n)}
+            placeholder="0"
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => {
+              const digitos = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+              cambiar(p.id, digitos === '' ? 0 : Math.min(MAX_UNIDADES_PRODUCTO, Number(digitos)));
+            }}
+            aria-label={`Cantidad de ${p.nombre} (puedes escribirla)`}
+          />
+          <button
+            type="button"
+            className={cx(n === 0 && 'agregar-venta')}
+            onClick={() => cambiar(p.id, n + 1)}
+            disabled={n >= MAX_UNIDADES_PRODUCTO}
+            aria-label={n === 0 ? `Agregar ${p.nombre}` : `Agregar uno más de ${p.nombre}`}
+          >
+            <Plus size={16} aria-hidden />
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const resumenProductos = lineas
+    .map(([id, n]) => `${n} × ${porId.get(id)?.nombre ?? 'Producto'}`)
+    .join(' · ');
+
   return (
-    <Hoja
-      abierto
-      onCerrar={onCerrar}
-      titulo="Registrar venta"
-      subtitulo="Anota lo que vendiste."
-      ancho="ancha"
-      pie={
-        <>
-          <Boton variante="fantasma" onClick={onCerrar}>
-            Cancelar
-          </Boton>
-          <Boton variante="primario" type="submit" form="form-venta" cargando={enviando} icono={ShoppingBag}>
-            {modo === 'productos' ? `Registrar venta${unidades > 0 ? ` · ${pesos(totalProductos)}` : ''}` : 'Registrar venta'}
-          </Boton>
-        </>
-      }
-    >
-      <form id="form-venta" className="columna gap-16" onSubmit={guardar} noValidate>
+    <>
+      <Hoja
+        abierto
+        onCerrar={onCerrar}
+        titulo="Registrar venta"
+        subtitulo={modo === 'productos' ? 'Busca el producto y ajusta la cantidad.' : 'Escribe el monto y qué vendiste.'}
+        ancho="ancha"
+        cerrarConEscape={paso !== 'pago'}
+        pie={
+          <>
+            <div className="venta-pie-resumen" aria-live="polite">
+              <span className="mas-pequeno texto-2">
+                {modo === 'productos'
+                  ? `${unidades} ${unidades === 1 ? 'unidad' : 'unidades'} · ${lineas.length} ${lineas.length === 1 ? 'producto' : 'productos'}`
+                  : 'Venta por monto'}
+              </span>
+              <strong className="cifra">{pesos(total)}</strong>
+            </div>
+            <Boton variante="fantasma" onClick={onCerrar}>
+              Cancelar
+            </Boton>
+            <Boton
+              variante="primario"
+              tamano="lg"
+              icono={Check}
+              onClick={confirmar}
+              disabled={enviando || paso === 'pago'}
+            >
+              Confirmar
+            </Boton>
+          </>
+        }
+      >
         <Segmentado
           ariaLabel="Tipo de venta"
           valor={modo}
-          onCambiar={setModo}
+          onCambiar={(nuevo) => {
+            setModo(nuevo);
+            setError(null);
+          }}
           opciones={[
             { valor: 'productos', etiqueta: 'Con productos', icono: ShoppingBag },
             { valor: 'monto', etiqueta: 'Solo monto', icono: Wallet },
           ]}
         />
 
+        <label className={cx('casilla', 'check-seguir', seguirAbierta && 'casilla-activa')}>
+          <input
+            id="venta-seguir-abierta"
+            type="checkbox"
+            checked={seguirAbierta}
+            onChange={(e) => cambiarSeguirAbierta(e.target.checked)}
+          />
+          <span>
+            <strong>Dejar abierta para varias ventas</strong>
+            <span className="campo-ayuda">Al registrar una venta, la ventana queda lista para la siguiente.</span>
+          </span>
+        </label>
+
+        {ultimaVenta && (
+          <Alerta tipo="exito">
+            Última venta registrada: <strong className="cifra">{pesos(ultimaVenta.total)}</strong>.
+            {ultimaVenta.cambio > 0 && (
+              <>
+                {' '}
+                Cambio entregado: <strong className="cifra">{pesos(ultimaVenta.cambio)}</strong>.
+              </>
+            )}
+          </Alerta>
+        )}
+
         {error && <Alerta tipo="error">{error}</Alerta>}
 
         {modo === 'productos' ? (
           productos.isLoading ? (
             <Cargando texto="Cargando productos…" />
+          ) : productos.error ? (
+            <ErrorCaja error={productos.error} onReintentar={() => productos.refetch()} />
           ) : lista.length === 0 ? (
-            <Alerta tipo="aviso">No tienes productos activos. Crea productos en Costos y precios o usa “Solo monto”.</Alerta>
+            <Alerta tipo="aviso">
+              No tienes productos activos en tu catálogo. Créalos en Costos y precios o usa “Solo monto”.
+            </Alerta>
           ) : (
-            <div>
-              <ListaCantidades productos={lista} cantidades={cantidades} onCambiar={cambiar} agrupar />
-            </div>
+            <>
+              <div className="buscador-venta">
+                <Search size={20} aria-hidden className="buscador-venta-icono" />
+                <input
+                  ref={buscadorRef}
+                  id="venta-buscar"
+                  type="text"
+                  inputMode="search"
+                  enterKeyHint="search"
+                  className="buscador-venta-input"
+                  placeholder="Buscar producto"
+                  value={busqueda}
+                  onChange={(e) => setBusqueda(e.target.value)}
+                  maxLength={60}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  aria-label="Buscar producto por nombre"
+                  aria-controls="venta-lista-productos"
+                />
+                <button
+                  type="button"
+                  className={cx('buscador-venta-limpiar', busqueda !== '' && 'activo')}
+                  onClick={limpiarBusqueda}
+                  disabled={busqueda === ''}
+                  aria-label="Borrar búsqueda"
+                  title="Borrar todo el texto"
+                >
+                  <X size={20} strokeWidth={3} aria-hidden />
+                </button>
+              </div>
+
+              {busqueda.trim() !== '' && sugerencias.length > 0 && (
+                <div className="venta-sugerencias" aria-live="polite">
+                  <span className="venta-sugerencias-titulo">
+                    {sugerencias.length === 1 ? 'Sugerencia' : 'Sugerencias'}
+                  </span>
+                  <div className="venta-sugerencias-chips">
+                    {sugerencias.map((p) => {
+                      const n = cantidades[p.id] ?? 0;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className={cx('venta-sugerencia', n > 0 && 'activa')}
+                          onClick={() => cambiar(p.id, n + 1)}
+                          aria-label={`Agregar ${p.nombre} a la venta`}
+                        >
+                          <Plus size={14} aria-hidden />
+                          <span>{p.nombre}</span>
+                          {n > 0 && <span className="venta-sugerencia-cuenta">{n}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {filtrados.length === 0 ? (
+                <div className="venta-sin-resultados">
+                  <p>No encontramos productos con «{busqueda.trim()}».</p>
+                  <Boton variante="secundario" icono={X} onClick={limpiarBusqueda}>
+                    Borrar búsqueda
+                  </Boton>
+                </div>
+              ) : (
+                <div className="venta-lista" id="venta-lista-productos">
+                  {grupos.map((grupo) => (
+                    <div key={grupo.categoria}>
+                      <div className="categoria-titulo">{etiquetaCategoriaProducto(grupo.categoria)}</div>
+                      <div className="lista">{grupo.productos.map(filaProducto)}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
           )
         ) : (
           <>
             <Campo etiqueta="Monto de la venta" requerido htmlFor="venta-monto">
-              <DineroInput id="venta-monto" valor={monto} onCambiar={setMonto} placeholder="0" autoFocus />
+              <DineroInput id="venta-monto" valor={monto} onCambiar={setMonto} placeholder="0" autoFocus maxDigitos={9} />
             </Campo>
             <Campo etiqueta="¿Qué vendiste?" htmlFor="venta-desc" ayuda="Opcional.">
               <input
                 id="venta-desc"
                 className="control"
-                placeholder="Ej.: venta de la tarde, domicilio, docena de panes"
-                maxLength={160}
+                placeholder="Escribe qué vendiste"
+                maxLength={100}
                 value={descripcion}
                 onChange={(e) => setDescripcion(e.target.value)}
               />
             </Campo>
           </>
         )}
+      </Hoja>
 
-        <div className="campo">
-          <span className="campo-etiqueta">¿Cómo te pagaron?</span>
-          <SelectorMedio valor={medio} onCambiar={setMedio} opciones={MEDIOS} />
-        </div>
+      {paso === 'pago' && (
+        <Hoja
+          abierto
+          onCerrar={() => {
+            setError(null);
+            setPaso('productos');
+          }}
+          titulo="Cobrar venta"
+          subtitulo="Revisa el total y cómo te pagaron."
+          pie={
+            <>
+              <Boton
+                variante="fantasma"
+                icono={ArrowLeft}
+                onClick={() => {
+                  setError(null);
+                  setPaso('productos');
+                }}
+              >
+                Volver
+              </Boton>
+              <Boton variante="primario" type="submit" form="form-venta-pago" cargando={enviando} icono={ShoppingBag}>
+                Registrar venta
+              </Boton>
+            </>
+          }
+        >
+          <form id="form-venta-pago" className="columna gap-16" onSubmit={registrar} noValidate>
+            <div className="venta-cobro-resumen">
+              <span className="etiqueta-seccion">Total a cobrar</span>
+              <div className="venta-cobro-total cifra">{pesos(total)}</div>
+              <div className="venta-cobro-detalle">
+                {modo === 'productos' ? resumenProductos : descripcion.trim() || 'Venta sin detalle'}
+              </div>
+            </div>
 
-        <Campo etiqueta="Fecha de la venta" requerido htmlFor="venta-fecha">
-          <input id="venta-fecha" className="control" type="date" max={hoy} value={fecha} onChange={(e) => setFecha(e.target.value)} />
-        </Campo>
+            {error && <Alerta tipo="error">{error}</Alerta>}
 
-        <Campo etiqueta="Nota" htmlFor="venta-nota">
-          <input
-            id="venta-nota"
-            className="control"
-            maxLength={240}
-            placeholder="Opcional"
-            value={nota}
-            onChange={(e) => setNota(e.target.value)}
-          />
-        </Campo>
-      </form>
-    </Hoja>
+            <div className="campo">
+              <span className="campo-etiqueta">¿Cómo te pagaron?</span>
+              <SelectorMedio valor={medio} onCambiar={setMedio} opciones={MEDIOS} />
+            </div>
+
+            <Campo
+              etiqueta="Monto recibido"
+              htmlFor="venta-recibido"
+              ayuda="Opcional. Si te pagaron en efectivo, escribe cuánto te dieron."
+            >
+              <DineroInput
+                id="venta-recibido"
+                valor={recibido}
+                onCambiar={setRecibido}
+                placeholder="0"
+                maxDigitos={9}
+              />
+            </Campo>
+
+            <div
+              className={cx(
+                'venta-cambio',
+                insuficiente ? 'venta-cambio-falta' : recibidoValido ? 'venta-cambio-ok' : 'venta-cambio-neutro',
+              )}
+              aria-live="polite"
+              role="status"
+            >
+              <div>
+                <div className="venta-cambio-etiqueta">{insuficiente ? 'Falta por cubrir' : 'Cambio'}</div>
+                <div className="mas-pequeno texto-2">
+                  {recibidoTexto === ''
+                    ? 'Escribe lo que te dieron para calcular el cambio.'
+                    : !recibidoValido
+                      ? 'Revisa el monto recibido.'
+                      : insuficiente
+                        ? `Lo recibido no alcanza para el total de ${pesos(total)}.`
+                        : recibidoNum === total
+                          ? 'Pagó con el monto exacto.'
+                          : `Recibiste ${pesos(recibidoNum)} de ${pesos(total)}.`}
+                </div>
+              </div>
+              <strong className="venta-cambio-valor cifra">
+                {insuficiente ? pesos(total - recibidoNum) : pesos(cambioCalculado)}
+              </strong>
+            </div>
+
+            <Campo etiqueta="Fecha de la venta" requerido htmlFor="venta-fecha" ayuda="Solo puedes registrar ventas de hoy.">
+              <input
+                id="venta-fecha"
+                className="control"
+                type="date"
+                min={hoy}
+                max={hoy}
+                value={fecha}
+                onChange={(e) => setFecha(e.target.value)}
+              />
+            </Campo>
+
+            <Campo etiqueta="Nota" htmlFor="venta-nota" ayuda="Opcional.">
+              <input
+                id="venta-nota"
+                className="control"
+                maxLength={200}
+                placeholder="Agrega una nota si hace falta"
+                value={nota}
+                onChange={(e) => setNota(e.target.value)}
+              />
+            </Campo>
+          </form>
+        </Hoja>
+      )}
+    </>
   );
 }
 
@@ -588,7 +1113,7 @@ function HojaGasto({ onCerrar }: { onCerrar: () => void }) {
           />
         </Campo>
         <Campo etiqueta="Monto" requerido htmlFor="gasto-monto">
-          <DineroInput id="gasto-monto" valor={monto} onCambiar={setMonto} placeholder="0" />
+          <DineroInput id="gasto-monto" valor={monto} onCambiar={setMonto} placeholder="0" maxDigitos={9} />
         </Campo>
         <div className="campo">
           <span className="campo-etiqueta">¿Con qué lo pagaste?</span>
@@ -689,7 +1214,7 @@ function HojaFiado({ onCerrar }: { onCerrar: () => void }) {
         </Campo>
         <div className="campo-fila">
           <Campo etiqueta="Monto fiado" requerido htmlFor="fiado-monto">
-            <DineroInput id="fiado-monto" valor={monto} onCambiar={setMonto} placeholder="0" />
+            <DineroInput id="fiado-monto" valor={monto} onCambiar={setMonto} placeholder="0" maxDigitos={9} />
           </Campo>
           <Campo etiqueta="Fecha" requerido htmlFor="fiado-fecha">
             <input id="fiado-fecha" className="control" type="date" max={hoy} value={fecha} onChange={(e) => setFecha(e.target.value)} />
@@ -700,7 +1225,7 @@ function HojaFiado({ onCerrar }: { onCerrar: () => void }) {
             id="fiado-nota"
             className="control"
             placeholder="Ej.: 6 panes y 2 gaseosas"
-            maxLength={240}
+            maxLength={200}
             value={nota}
             onChange={(e) => setNota(e.target.value)}
           />
@@ -775,7 +1300,7 @@ function HojaAbono({ fiado, onCerrar }: { fiado: Fiado; onCerrar: () => void }) 
       <form id="form-abono" className="columna gap-16" onSubmit={guardar} noValidate>
         {error && <Alerta tipo="error">{error}</Alerta>}
         <Campo etiqueta="¿Cuánto abonó?" requerido htmlFor="abono-monto" ayuda={`Saldo pendiente: ${pesos(fiado.saldo)}.`}>
-          <DineroInput id="abono-monto" valor={monto} onCambiar={setMonto} placeholder="0" autoFocus />
+          <DineroInput id="abono-monto" valor={monto} onCambiar={setMonto} placeholder="0" autoFocus maxDigitos={9} />
         </Campo>
         <div className="campo">
           <span className="campo-etiqueta">¿Con qué pagó?</span>

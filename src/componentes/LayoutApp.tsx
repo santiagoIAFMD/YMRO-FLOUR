@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  BarChart3,
   Cake,
   Calculator,
   History,
@@ -46,6 +47,7 @@ const NAVEGACION: ItemNav[] = [
   { a: '/app/promociones', etiqueta: 'Promociones', icono: Megaphone, soloDueno: true, grupo: 'Crecimiento', descripcion: 'Campañas de sobrantes por WhatsApp' },
   { a: '/app/costos', etiqueta: 'Costos y precios', icono: Calculator, soloDueno: true, grupo: 'Números', descripcion: 'Productos, recetas e insumos' },
   { a: '/app/margen', etiqueta: 'Reporte de margen', icono: TrendingUp, soloDueno: true, grupo: 'Números', descripcion: 'Margen de cada producto' },
+  { a: '/app/estadisticas', etiqueta: 'Estadísticas', icono: BarChart3, soloDueno: true, grupo: 'Números', descripcion: 'Ingresos, gastos y utilidad por día, semana o mes' },
   { a: '/app/utilidad', etiqueta: 'Utilidad', icono: PieChart, soloDueno: true, grupo: 'Números', descripcion: 'Utilidad atribuible del mes' },
   { a: '/app/meta', etiqueta: 'Meta semanal', icono: Target, soloDueno: true, grupo: 'Números', descripcion: 'Meta de ventas o de utilidad' },
   { a: '/app/cobro', etiqueta: 'Mi cobro', icono: Receipt, soloDueno: true, grupo: 'Panadería', descripcion: 'Tu factura mensual' },

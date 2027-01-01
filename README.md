@@ -9,12 +9,13 @@ Aplicación web responsive para panaderías de barrio en Colombia. Una sola apli
 **Para la panadería (dueño/a; el ayudante ve un subconjunto sin costos, recetas ni finanzas):**
 
 - **Inicio**: saludo, plata de la semana (chulito en Disponible, alerta en Faltante), gráfica por día con detalle al tocar, meta, pedidos y encargos con semáforo (Atrasado, Hoy, Próximo), alertas de margen y utilidad atribuible del mes.
-- **Caja**: ventas por medio de pago, gastos, fiados y abonos, corte de caja, exportación a CSV y corte en PDF, por semana.
-- **Pedidos para recoger**: cola de pedidos internos anotados en mostrador, llamada o WhatsApp (pendiente → listo → entregado), pago al recoger o ya pagó. El QR no recibe pedidos.
+- **Caja**: por semana, ventas por medio de pago, gastos, fiados y abonos, corte de caja, exportación a CSV y corte en PDF. **Registrar venta** abre una venta ágil en dos pasos: catálogo completo agrupado por categoría con buscador arriba de sugerencias por prefijo (p. ej. “alm” → Almojábana) y botón X para limpiar, cantidades con − / + o escribiendo el número, **Confirmar** y luego **Cobrar venta** con medio de pago, monto recibido para calcular el cambio, fecha (solo hoy en Bogotá) y nota. Se puede marcar **Dejar abierta para varias ventas** para la hora pico. Los montos se escriben con separador de miles (5.000) y se guardan como número.
+- **Estadísticas (solo dueño)**: ingresos, gastos y utilidad de caja (ingresos − gastos) de un **día específico**, una **semana** o un **mes**, con ticket promedio, detalle por medio de pago y categoría de gasto y gráfica día por día. Se abre desde el menú (Números) o desde el botón en Caja; el ayudante no lo ve ni puede entrar.
+- **Pedidos para recoger (Fase 1 remota)**: enlace público `/p/{cuenta_id}` con el catálogo de esa panadería (fotos genéricas reutilizables y precios), carrito, fecha de recogida obligatoria (hoy a 7 días), hora estimada opcional, nombre, WhatsApp y nota. El pedido entra como **Por confirmar**, se paga al recoger y la panadería lo confirma, lo rechaza o le escribe al cliente por WhatsApp con mensaje prearmado si falta un producto (p. ej. una gaseosa personal). Solo al confirmar pasa a la cola `pendiente → listo → entregado`; al entregar suma a Caja. También se anotan pedidos de mostrador, llamada o WhatsApp. El QR `/r/` no recibe pedidos.
 - **Encargos**: tortas, roscones y otros pedidos especiales con abono, saldo, fecha/hora de entrega y estados.
 - **Clientes fijos (B2B)**: planes recurrentes por día/hora y entregas semanales generadas automáticamente.
-- **Clientes y QR**: enlace público `/r/{cuenta_id}` solo para registro y promociones, QR descargable, consentimiento obligatorio, baja y reactivación de promociones.
-- **Promociones de sobrantes**: asistente de campaña → mensaje → destinatarios → enlaces `wa.me` listos para enviar a mano. **No** usa la API de WhatsApp ni envía mensajes automáticamente; cada envío se confirma con “Ya envié”.
+- **Clientes y QR**: enlace público `/r/{cuenta_id}` solo para registro y promociones (QR descargable), enlace aparte `/p/{cuenta_id}` para pedir y recoger con botones Copiar/Compartir, consentimiento obligatorio, baja y reactivación de promociones.
+- **Promociones de sobrantes**: asistente de campaña → mensaje → destinatarios → enlaces `wa.me` listos para enviar a mano. Si los pedidos por enlace están activos, cada mensaje agrega automáticamente “¿Quieres apartar productos para recoger? Pide aquí: {enlace /p/}” antes del enlace de baja. **No** usa la API de WhatsApp ni envía mensajes automáticamente; cada envío se confirma con “Ya envié”.
 - **Costos y precios**: insumos (precio por kilo/litro/unidad), recetas, gas, margen en pesos y % por producto, cambios de precio con motivo.
 - **Reporte de margen**, **Utilidad atribuible** (los cinco rubros del acuerdo), **Meta semanal**, **Mi cobro** (cobro mensual: infraestructura, mantenimiento y cargo variable), **Equipo**, **Turnos y auditoría**, **Ajustes**.
 
@@ -23,11 +24,11 @@ Aplicación web responsive para panaderías de barrio en Colombia. Una sola apli
 - `/admin`: crear panaderías (con su dueño y contraseña temporal), pausar, reactivar, eliminar (irreversible) y generar nueva contraseña temporal.
 - `/admin/cobro`: registrar el costo real mensual de Amplify/PostgreSQL, repartirlo entre cuentas activas, generar los cobros del mes y marcar pagos (`pagado` / `debe`).
 
-**Público (sin sesión):** `/login`, `/r/{cuenta_id}` (registro para recibir promociones), `/baja/{token}`.
+**Público (sin sesión):** `/login`, `/r/{cuenta_id}` (registro para recibir promociones), `/p/{cuenta_id}` (catálogo y pedido para recoger), `/baja/{token}`.
 
 ## Tecnología
 
-- **Aplicación:** [Astro 7](https://astro.build) en modo servidor (`output: "server"`) con el adaptador oficial `@aws-amplifygen3/adapter-astro`. Astro atiende todas las rutas en el mismo origen: las páginas entregan el cascarón HTML con React 19 (React Router 7, TanStack Query, `lucide-react`, `qrcode.react`, CSS propio con Fuentes Fraunces y Manrope) y `src/pages/api/[...ruta].ts` atiende `/api/*`.
+- **Aplicación:** [Astro 7](https://astro.build) en modo servidor (`output: "server"`) con el adaptador oficial `@aws-amplifygen3/adapter-astro`. Astro atiende todas las rutas en el mismo origen: las páginas entregan el cascarón HTML con React 19 (React Router 7, TanStack Query, `lucide-react`, `qrcode.react`, CSS propio con la fuente Manrope) y `src/pages/api/[...ruta].ts` atiende `/api/*`.
 - **API:** el mismo backend Express 5 + TypeScript de siempre (`server/src/`), montado dentro de la ruta SSR de Astro mediante un puente local Fetch→Express. No hay Lambda, Function URL, CORS ni JWT de Cognito: navegador y API comparten origen (`https://<url-de-amplify>`), y la sesión es la cookie `httpOnly` `ymro_session`.
 - **Base de datos:** en local/pruebas usa **PGlite** (PostgreSQL embebido en `server/data/ymro-flour`, sin Docker ni psql). En AWS Amplify Gen 3 usa el **PostgreSQL gestionado** del backend con `@aws-amplifygen3/db-js` (`createDatabaseConnector().pgConfig()`) y `pg`.
 - **Autenticación:** en AWS la identidad la administra **Better Auth** del backend Gen 3 (correo + contraseña) mediante `@aws-amplifygen3/auth-js`. El hash `scrypt` local se conserva como respaldo y para aprovisionar de forma perezosa a los usuarios sembrados en el primer ingreso. Las altas, cambios de contraseña y bloqueos usan `createServerAdmin`.
@@ -61,7 +62,7 @@ Si solo quieres la API Express suelta (sin Astro), `npm run dev:api` la levanta 
 | Dueño · Panadería El Trigal (`c_02H`) | `carlos@eltrigal.co` | `Panaderia2026!` | `/app` |
 | Superadmin YMRO-FLOUR | `admin@ymroflour.co` | `Admin2026!` | `/admin` |
 
-En la pantalla de ingreso también hay botones para entrar con cada perfil de demostración. Enlace público de ejemplo para clientes: http://localhost:4321/r/c_01H (y `/r/c_02H` para El Trigal).
+En la pantalla de ingreso también hay botones para entrar con cada perfil de demostración. Enlaces públicos de ejemplo: para recibir promociones, http://localhost:4321/r/c_01H (y `/r/c_02H` para El Trigal); para pedir y recoger, http://localhost:4321/p/c_01H (y `/p/c_02H`). Los pedidos en `/p/` se activan o pausan en Ajustes → “Pedidos por enlace”, donde también se guarda el WhatsApp que los recibe. La semilla deja ambos enlaces activos en La Espiga (`573001234567`) y El Trigal (`573101234567`), con un pedido público de ejemplo “Por confirmar” (`P-1046`) en La Espiga.
 
 ### Probarlo como en producción, en local
 
@@ -104,7 +105,8 @@ Eso levanta el mismo paquete de servidor que genera `astro build` (el adaptador 
 - **Cobro mensual de cada panadería:** parte igual del costo real de infraestructura del mes entre cuentas activas + mantenimiento de $250.000 (configurable) cada 4 meses contados desde el mes de creación (meses 4, 8, 12…) + cargo variable (20 % de la utilidad atribuible positiva, tope $200.000/mes).
 - **Fechas:** zona horaria `America/Bogota`; las fechas de negocio se guardan como `date` (AAAA-MM-DD) y las semanas van de lunes a domingo.
 - **Auditoría:** cada mutación relevante deja un registro con usuario, rol, cuenta, categoría y descripción.
-- **Promociones:** el enlace de baja (`/baja/{token}`) siempre se agrega al mensaje; el límite diario de campañas y el aviso por más de 10 destinatarios son advertencias suaves, nunca bloqueos.
+- **Promociones:** el enlace de baja (`/baja/{token}`) siempre se agrega al mensaje; si los pedidos por enlace están activos, antes se agrega “¿Quieres apartar productos para recoger? Pide aquí: {url}/p/{cuenta_id}”. El límite diario de campañas y el aviso por más de 10 destinatarios son advertencias suaves, nunca bloqueos.
+- **Pedidos remotos Fase 1:** el pedido público se calcula en el servidor (solo productos activos de la cuenta; precios, subtotales y total propios) y entra como `por_confirmar`, siempre `al_recoger`/`efectivo`. La panadería lo confirma (`pendiente`), lo rechaza (`cancelado`, auditoría `pedido.rechazado`) o le escribe al cliente por WhatsApp. Límites anti-abuso: 15 pedidos por IP cada 10 min, 3 `por_confirmar` por WhatsApp y cuenta, 30 `por_confirmar` por cuenta en 24 h, máx. 200 unidades y $1.500.000 por pedido. No hay pagos en línea ni API de WhatsApp en esta fase.
 
 Detalles completos en [`docs/ARQUITECTURA-MVP.md`](docs/ARQUITECTURA-MVP.md).
 
@@ -122,7 +124,7 @@ server/
   src/index.ts                Servidor Express suelto (desarrollo/API)
   src/db/                     schema.sql, adaptadores pg y pglite, semilla
   src/lib/                    auth (cookie de sesión), fechas, errores, seguridad
-  src/services/               costos, caja, utilidad, cobro, b2b, meta, pedidos, encargos, identidad, auditoría
+  src/services/               costos, caja, estadísticas, utilidad, cobro, b2b, meta, pedidos, encargos, identidad, auditoría
   src/routes/                 publico, auth, app/*, superadmin
   src/scripts/                reset-db, db-init, crear-superadmin
   tests/                      Pruebas con node:test
@@ -134,7 +136,7 @@ src/
   PuntoMontaje.tsx            Providers (QueryClient, Router, Auth, Toast) + App
   componentes/                Layout de la app, layout admin, UI compartida, diálogos y avisos
   lib/                        api (mismo origen `/api`), auth, fechas, formato, hooks, tipos
-  paginas/                    Login, Publica, Baja, app/* y admin/*
+  paginas/                    Login, Publica, PublicaPedidos, Baja, app/* y admin/*
   styles/global.css           Sistema de diseño responsive (mobile-first)
 ```
 
@@ -144,14 +146,14 @@ src/
 npm test
 ```
 
-Cubren las reglas de costos/márgenes, utilidad atribuible, cobro (mantenimiento, reparto, topes), aislamiento entre cuentas, permisos por rol, validaciones del formulario público y principales flujos de la API (PGlite en memoria).
+Cubren las reglas de costos/márgenes, utilidad atribuible, cobro (mantenimiento, reparto, topes), aislamiento entre cuentas, permisos por rol, validaciones del formulario público, catálogo y pedido público con fotos, confirmación/rechazo, topes anti-abuso, configuración de pedidos por enlace, catálogo de venta de caja, validaciones estrictas de ventas (fecha solo de hoy, montos, textos y cantidades), estadísticas por día/semana/mes solo para el dueño y principales flujos de la API (PGlite en memoria).
 
 ## Despliegue en AWS (Amplify Gen 3)
 
 ### Cómo está montado
 
 - **App de Amplify Gen 3:** `ymro-flouur` (cuenta `617394173865`, región `us-east-2`).
-  - URL pública: **https://ymro-flouur.amplify.app** (sin dominio propio; el QR y los enlaces públicos usan `https://ymro-flouur.amplify.app/r/{cuenta_id}`).
+  - URL pública: **https://ymro-flouur.amplify.app** (sin dominio propio; el QR de promociones usa `https://ymro-flouur.amplify.app/r/{cuenta_id}` y el enlace de pedidos `https://ymro-flouur.amplify.app/p/{cuenta_id}`).
   - Backend: `https://ymro-flouur.backend.amplify.app` (PostgreSQL gestionado + Better Auth), aprovisionado por la misma app.
   - Variables que inyecta Gen 3 en el entorno: `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLIC_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY`, `AMPLIFY_BACKEND_BRANCH_ARN`, `AMPLIFY_APP_URL` y las del PostgreSQL gestionado. La app usa `AMPLIFY_BACKEND_BRANCH_ARN` para reconocer que corre en AWS y activar el modo `gen3`.
 - **`amplify.jsonc`:** `install: npm ci`, `build: npm run build`, `output_directory: .amplify` (lo genera `@aws-amplifygen3/adapter-astro`). El bloque `backend.auth` define la app de identidad con correo y contraseña y `disableSignUp: true` (solo el servidor crea usuarios).
@@ -165,7 +167,7 @@ Cubren las reglas de costos/márgenes, utilidad atribuible, cobro (mantenimiento
 1. `npm ci && npm run build && npm test` en local.
 2. Commit y push a `main`.
 3. Seguir el despliegue en la consola de Amplify Gen 3 (o esperar a que el workflow termine). Si se agrega una tabla o columna, crear primero la migración en `migrations/` y actualizar `server/src/db/schema.sql` para que PGlite y las pruebas queden al día.
-4. Verificar en **https://ymro-flouur.amplify.app**: `/api/health` debe responder `{"ok":true,"modo_auth":"gen3"}`, el ingreso con los usuarios de demostración debe funcionar y `/r/c_01H` debe mostrar el formulario de registro para promociones (sin catálogo ni pedidos).
+4. Verificar en **https://ymro-flouur.amplify.app**: `/api/health` debe responder `{"ok":true,"modo_auth":"gen3"}`, el ingreso con los usuarios de demostración debe funcionar, `/r/c_01H` debe mostrar el formulario de registro para promociones (sin catálogo ni pedidos) y `/p/c_01H` debe mostrar el catálogo con fotos y permitir crear un pedido “Por confirmar”.
 
 ### Notas de operación
 
@@ -179,5 +181,6 @@ Cubren las reglas de costos/márgenes, utilidad atribuible, cobro (mantenimiento
 - La sesión de la app es una cookie `httpOnly` (`ymro_session`) con token aleatorio guardado como hash SHA-256, `SameSite=Lax`, `Secure` cuando hay HTTPS y caducidad de 7 días. En local y en AWS se usa el mismo mecanismo; la cookie solo la emite el servidor.
 - Las contraseñas locales se guardan con `scrypt` y sal aleatoria; nunca se devuelven en consultas. En AWS la fuente principal de identidad es Better Auth del backend Gen 3.
 - El formulario público `/r/{cuenta_id}` solo puede crear clientes (con consentimiento explícito para promociones); nunca lee clientes, caja, costos, productos ni campañas. Solo expone el nombre de la panadería activa.
+- El enlace público `/p/{cuenta_id}` solo expone productos activos de esa panadería (nombre, categoría, precio de venta y foto genérica) si la cuenta tiene los pedidos por enlace activos; nunca costos, márgenes, recetas, insumos ni datos de clientes. Los pedidos públicos entran como `por_confirmar`, se calculan íntegramente en el servidor y tienen límites por IP, por WhatsApp y por cuenta. Las fotos son genéricas y reutilizables, con créditos y licencias en `/fotos/creditos.html`.
 - Los mensajes de error no filtran detalles internos; los errores de validación se muestran en español.
 - Desactivar un ayudante bloquea su ingreso (y su usuario en Better Auth si está sincronizado); pausar o eliminar una panadería bloquea a todos sus usuarios y su página pública.

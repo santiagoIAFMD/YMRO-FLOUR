@@ -172,7 +172,7 @@
       <div class="rol-card"><b>Dueño/a</b><span>Ve y usa todo lo de su panadería: caja, pedidos, clientes, costos, utilidad, meta, cobro, equipo y ajustes.</span></div>
       <div class="rol-card"><b>Ayudante</b><span>Día a día: caja, pedidos, encargos, clientes fijos, clientes y QR. Sin costos, recetas ni finanzas.</span></div>
       <div class="rol-card"><b>Superadmin</b><span>Administra YMRO-FLOUR: crea y pausa panaderías y controla el cobro mensual.</span></div>
-      <div class="rol-card"><b>Público</b><span>Sin sesión: entra desde el QR o el enlace de la panadería para registrarse y recibir promociones.</span></div>
+      <div class="rol-card"><b>Público</b><span>Sin sesión: se registra desde el QR para recibir promociones o pide para recoger desde el enlace de pedidos de la panadería.</span></div>
     </div>
   </div>
 
@@ -181,10 +181,10 @@
     <ol class="indice">
       <li><b>1</b> Ingreso y operación diaria <span style="color:#837b73">· fichas 01 a 07</span></li>
       <li><b>2</b> Crecimiento <span style="color:#837b73">· ficha 08</span></li>
-      <li><b>3</b> Números de la panadería <span style="color:#837b73">· fichas 09 a 13</span></li>
-      <li><b>4</b> Gestión de la panadería <span style="color:#837b73">· fichas 14 a 16</span></li>
-      <li><b>5</b> El cliente final <span style="color:#837b73">· fichas 17 y 18</span></li>
-      <li><b>6</b> Administración de YMRO-FLOUR <span style="color:#837b73">· fichas 19 y 20</span></li>
+      <li><b>3</b> Números de la panadería <span style="color:#837b73">· fichas 09 a 14</span></li>
+      <li><b>4</b> Gestión de la panadería <span style="color:#837b73">· fichas 15 a 17</span></li>
+      <li><b>5</b> El cliente final <span style="color:#837b73">· fichas 18 a 20</span></li>
+      <li><b>6</b> Administración de YMRO-FLOUR <span style="color:#837b73">· fichas 21 y 22</span></li>
       <li><b>7</b> Matriz de cumplimiento de requisitos</li>
       <li><b>8</b> Cómo probar la demo, glosario y alcance</li>
     </ol>
@@ -273,12 +273,15 @@
       <div class="mod-tit"><h3>Caja</h3><code>/app/caja</code></div>
       <div class="roles"><span class="rol rol-dueno">Dueño/a</span><span class="rol rol-ayudante">Ayudante</span></div>
     </div>
-    <p class="que-hace"><span class="et">Qué hace</span> Lleva la caja de la semana (de lunes a domingo, con flechas para cambiar de semana). Resume <strong>Ingresos</strong>, <strong>Gastos</strong>, <strong>Disponible o Faltante</strong> y <strong>Fiados por cobrar</strong>; alerta si los gastos superan los ingresos. El plegable <strong>Análisis de la semana</strong> guarda la gráfica, los medios de pago y las categorías de gasto. Lista los movimientos (los seis más recientes y <strong>Ver todos</strong>) y los fiados pendientes con su botón <strong>Abonar</strong>.</p>
+    <p class="que-hace"><span class="et">Qué hace</span> Lleva la caja de la semana (de lunes a domingo, con flechas para cambiar de semana). Resume <strong>Ingresos</strong>, <strong>Gastos</strong>, <strong>Disponible o Faltante</strong> y <strong>Fiados por cobrar</strong>; alerta si los gastos superan los ingresos. El plegable <strong>Análisis de la semana</strong> guarda la gráfica, los medios de pago y las categorías de gasto. Lista los movimientos (los seis más recientes y <strong>Ver todos</strong>) y los fiados pendientes con su botón <strong>Abonar</strong>. El botón grande <strong>Registrar venta</strong> abre una venta en dos pasos pensada para la hora pico; el dueño o la dueña también ve el botón <strong>Estadísticas</strong> para revisar ingresos, gastos y utilidad por día, semana o mes.</p>
     <div class="mod-grid">
       <div class="pasos">
         <div class="et">Paso a paso</div>
         <ol>
-          <li><strong>Registrar venta</strong>: monto, medio de pago (Efectivo, Nequi, Daviplata o Transferencia), qué vendiste y fecha; guarda.</li>
+          <li><strong>Registrar venta</strong>: elige <strong>Con productos</strong> (aparecen todos los productos activos agrupados por categoría) o <strong>Solo monto</strong>.</li>
+          <li>Si vendes con productos, escribe en el buscador de arriba (por ejemplo <em>alm</em> sugiere Almojábana), toca una sugerencia o ajusta la cantidad con <strong>−</strong> / <strong>+</strong> o escribiendo el número directamente. La <strong>X</strong> roja borra todo el texto de la búsqueda.</li>
+          <li>Si quieres varias ventas seguidas sin cerrar la ventana, marca <strong>Dejar abierta para varias ventas</strong>; la preferencia queda guardada para la próxima vez.</li>
+          <li>Pulsa <strong>Confirmar</strong>: se abre <strong>Cobrar venta</strong> con el resumen. Elige el medio de pago (Efectivo, Nequi, Daviplata o Transferencia), escribe opcionalmente el <strong>monto recibido</strong> para calcular el <strong>cambio</strong>, revisa la fecha (solo puede ser hoy) y agrega una nota si hace falta; pulsa <strong>Registrar venta</strong>.</li>
           <li><strong>Registrar gasto</strong>: categoría (Insumos, Gas, Arriendo, Sueldos u Otros), descripción, monto, medio y fecha; guarda.</li>
           <li><strong>Registrar fiado</strong>: cliente, WhatsApp, monto y, si abonó algo, cuánto y con qué medio.</li>
           <li>En <strong>Fiados por cobrar</strong>, pulsa <strong>Abonar</strong> en un fiado para anotar el pago recibido.</li>
@@ -291,6 +294,8 @@
         <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
           <ul>
             <li>Caja semanal con gastos y fiados.</li>
+            <li>Venta ágil: catálogo completo, buscador con sugerencias, cantidad editable, cambio tipo supermercado y ventana que puede quedar abierta para varias ventas.</li>
+            <li>Fecha de venta solo de hoy (zona Bogotá) y montos con separador de miles (5.000) guardados como número.</li>
             <li>Exportación: corte por rango de fechas en CSV.</li>
             <li>Colores semánticos y textos cortos.</li>
           </ul>
@@ -305,25 +310,26 @@
       <div class="mod-tit"><h3>Pedidos para recoger</h3><code>/app/pedidos</code></div>
       <div class="roles"><span class="rol rol-dueno">Dueño/a</span><span class="rol rol-ayudante">Ayudante</span></div>
     </div>
-    <p class="que-hace"><span class="et">Qué hace</span> Administra la cola de pedidos internos que anotas en el mostrador, por llamada o por WhatsApp. El QR y la página pública son solo para que los clientes se registren y reciban promociones; no reciben pedidos. Cada pedido tiene código, cliente, productos, total, pago (pagado o paga al recoger) y fecha y hora de recogida. El estado avanza de <strong>pendiente</strong> a <strong>listo</strong> y luego a <strong>entregado</strong>; también se puede cancelar. Las pestañas filtran por En cola, Pendientes, Listos, Entregados, Cancelados y Todos.</p>
+    <p class="que-hace"><span class="et">Qué hace</span> Administra los pedidos para recoger de dos orígenes: los que anotas en el mostrador, por llamada o por WhatsApp (entran directo a la cola) y los que hacen tus clientes desde tu enlace público de pedidos <code>/p/{cuenta_id}</code>. Los del enlace entran como <strong>Por confirmar</strong> y se pagan al recoger; los confirmas o los rechazas antes de prepararlos. Cada pedido tiene código, cliente, WhatsApp, productos, total, pago y fecha y hora de recogida. El QR <code>/r/</code> sigue siendo solo para registro de promociones: no muestra productos ni recibe pedidos. Las pestañas filtran por En cola, Por confirmar, Pendientes, Listos, Entregados, Cancelados y Todos.</p>
     <div class="mod-grid">
       <div class="pasos">
         <div class="et">Paso a paso</div>
         <ol>
-          <li><strong>Nuevo pedido</strong> (mostrador): nombre y WhatsApp, agrega productos y cantidades, fecha y hora de recogida, forma de pago (al recoger o ya pagó) con su medio y nota opcional; crea el pedido.</li>
-          <li>Anota aquí también los pedidos que te hagan por llamada o WhatsApp; el QR no crea pedidos.</li>
-          <li>Cuando esté empacado, pulsa <strong>Marcar listo</strong>.</li>
-          <li>Al entregarlo, pulsa <strong>Entregar</strong>: si el cliente paga al recoger confirmas el medio de pago; la venta entra a la Caja automáticamente.</li>
-          <li>Si el pedido se cae, pulsa <strong>Cancelar</strong> (pide confirmación).</li>
+          <li>Revisa la pestaña <strong>Por confirmar</strong> (o el aviso de Inicio): cada pedido del enlace trae la insignia “Pedido por enlace”, el WhatsApp del cliente y la nota que escribió.</li>
+          <li>Si falta un producto (por ejemplo, una gaseosa personal), pulsa <strong>Escribir por WhatsApp</strong>: se abre el chat con un mensaje listo para ofrecer un cambio o quitar el ítem.</li>
+          <li>Si puedes cumplirlo, pulsa <strong>Confirmar</strong>: pasa a Pendiente. Si no, pulsa <strong>Rechazar</strong> (pide confirmación y queda cancelado).</li>
+          <li>Cuando esté empacado, pulsa <strong>Marcar listo</strong> y al entregarlo pulsa <strong>Entregar</strong>: si paga al recoger confirmas el medio; la venta entra a la Caja automáticamente.</li>
+          <li>También puedes anotar pedidos de mostrador, llamada o WhatsApp con <strong>Nuevo pedido</strong>, o cancelar un pedido confirmado.</li>
         </ol>
       </div>
       <div class="lado">
-        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>No perder pedidos ni confundir entregas, y cuadrar la caja en el momento de entregar.</p></div>
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Recibir pedidos por el enlace sin estar pegado al celular, revisar faltantes antes de prometer y cuadrar la caja al entregar.</p></div>
         <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
           <ul>
-            <li>Pedidos para recoger anotados en el mostrador, por llamada o por WhatsApp.</li>
-            <li>Estados claros: pendiente, listo, entregado y cancelado.</li>
-            <li>Conexión con la caja al entregar.</li>
+            <li>Pedidos por enlace público con estado Por confirmar, confirmación o rechazo y WhatsApp visible.</li>
+            <li>Pedidos de mostrador, llamada o WhatsApp en la misma cola.</li>
+            <li>Estados claros: por confirmar, pendiente, listo, entregado y cancelado.</li>
+            <li>Conexión con la caja al entregar; sin pagos en línea.</li>
           </ul>
         </div>
       </div>
@@ -396,24 +402,25 @@
       <div class="mod-tit"><h3>Clientes y QR</h3><code>/app/clientes</code></div>
       <div class="roles"><span class="rol rol-dueno">Dueño/a</span><span class="rol rol-ayudante">Ayudante</span></div>
     </div>
-    <p class="que-hace"><span class="et">Qué hace</span> Reúne a los clientes del barrio que se registraron desde la página pública para recibir promociones por WhatsApp. Muestra cuántos hay, cuántos aceptan promociones y cuántos se dieron de baja. Incluye tu QR (descargable en imagen) y tu enlace público para copiar, las reglas de las promociones y la lista de clientes con buscador. El QR solo registra clientes para promociones; no recibe pedidos.</p>
+    <p class="que-hace"><span class="et">Qué hace</span> Reúne a los clientes del barrio que se registraron desde la página pública para recibir promociones por WhatsApp. Muestra cuántos hay, cuántos aceptan promociones y cuántos se dieron de baja. Incluye tu QR (descargable en imagen) y tu enlace público de registro, tu enlace aparte de pedidos para recoger con botones <strong>Copiar enlace</strong> y <strong>Compartir</strong>, las reglas de las promociones y la lista de clientes con buscador. El QR <code>/r/</code> solo registra clientes para promociones; no muestra productos ni recibe pedidos. El enlace <code>/p/</code> es el que muestra tu catálogo para pedir y recoger.</p>
     <div class="mod-grid">
       <div class="pasos">
         <div class="et">Paso a paso</div>
         <ol>
-          <li>Descarga el QR con <strong>Descargar QR</strong> o copia el enlace con <strong>Copiar enlace</strong>.</li>
+          <li>Descarga el QR con <strong>Descargar QR</strong> o copia el enlace de registro con <strong>Copiar enlace</strong>.</li>
           <li>Ponlo en el mostrador o en la bolsa: el cliente lo escanea, deja su nombre y WhatsApp y se registra para recibir promociones.</li>
+          <li>Para recibir pedidos, copia o comparte el <strong>Enlace para pedidos y recogida</strong> (<code>/p/{cuenta_id}</code>). Compártelo en estados de WhatsApp, la bio de tus redes, tu perfil de Google Maps y tus respuestas rápidas; también puedes escribir la dirección en el recibo o la bolsa (sin QR de pedidos, para no confundir con el QR de promociones).</li>
           <li>En <strong>Clientes del barrio</strong>, busca por nombre o celular.</li>
           <li>Si alguien pide no recibir más promociones, pulsa <strong>Dar de baja</strong>; si cambia de opinión, <strong>Reactivar</strong>.</li>
         </ol>
       </div>
       <div class="lado">
-        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Hacer crecer una base de clientes propia para enviar promociones por WhatsApp, respetando la decisión de cada persona.</p></div>
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Hacer crecer una base de clientes propia para enviar promociones por WhatsApp, respetando la decisión de cada persona, y difundir tu enlace de pedidos por los canales que ya usas.</p></div>
         <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
           <ul>
             <li>Clientes y QR por panadería, solo para registro y promociones.</li>
             <li>Consentimiento explícito y baja de promociones.</li>
-            <li>Enlace público <code>/r/{cuenta_id}</code>.</li>
+            <li>Enlace público de registro <code>/r/{cuenta_id}</code> y enlace aparte de pedidos <code>/p/{cuenta_id}</code>.</li>
           </ul>
         </div>
       </div>
@@ -437,24 +444,25 @@
       <div class="mod-tit"><h3>Promociones de sobrantes</h3><code>/app/promociones</code></div>
       <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
     </div>
-    <p class="que-hace"><span class="et">Qué hace</span> Crea campañas para ofrecer lo que sobró del día a los clientes que aceptaron promociones. Muestra cuántos clientes aceptan, cuántas campañas llevas hoy frente al límite recomendado y el total. Cada campaña genera chats individuales de WhatsApp con enlace <strong>wa.me</strong>; la app <strong>nunca envía mensajes por ti</strong>: tú abres el chat, envías y marcas <strong>Ya envié</strong>.</p>
+    <p class="que-hace"><span class="et">Qué hace</span> Crea campañas para ofrecer lo que sobró del día a los clientes que aceptaron promociones. Muestra cuántos clientes aceptan, cuántas campañas llevas hoy frente al límite recomendado, tu enlace de pedidos <code>/p/</code> con botones Copiar y Compartir, y el total. Cada campaña genera chats individuales de WhatsApp con enlace <strong>wa.me</strong>; la app <strong>nunca envía mensajes por ti</strong>: tú abres el chat, envías y marcas <strong>Ya envié</strong>. Si los pedidos por enlace están activos, cada mensaje agrega automáticamente, antes del enlace de baja, “¿Quieres apartar productos para recoger? Pide aquí: {tu enlace /p/}”.</p>
     <div class="mod-grid">
       <div class="pasos">
         <div class="et">Paso a paso</div>
         <ol>
           <li><strong>Nueva campaña</strong>: elige el producto con sobrantes, escribe unidades disponibles, cupos (paquetes), unidades por paquete y precio del paquete.</li>
           <li>Revisa o ajusta el mensaje para WhatsApp (verás la vista previa y la utilidad estimada) y pulsa <strong>Crear campaña</strong>.</li>
-          <li>Entra a la campaña y pulsa <strong>Enviar por WhatsApp</strong> en cada cliente: se abre el chat con el texto listo y un enlace personal de baja.</li>
+          <li>Entra a la campaña y pulsa <strong>Enviar por WhatsApp</strong> en cada cliente: se abre el chat con el texto listo, el enlace de tu pedido para recoger (si está activo) y el enlace personal de baja.</li>
           <li>Vuelve a la app y marca <strong>Ya envié</strong> en cada cliente.</li>
           <li>Al terminar, anota las unidades vendidas y pulsa <strong>Guardar vendidas</strong>: verás la utilidad del sobrante.</li>
         </ol>
       </div>
       <div class="lado">
-        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Recuperar dinero de lo que no se vendió y atraer clientes sin cansarlos.</p></div>
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Recuperar dinero de lo que no se vendió, atraer clientes sin cansarlos y convertir cada promoción en pedidos para recoger.</p></div>
         <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
           <ul>
             <li>Campañas de WhatsApp por <code>wa.me</code> con confirmación manual “Ya envié”.</li>
             <li>Sin API de WhatsApp y con enlace de baja en cada mensaje.</li>
+            <li>Enlace de pedidos agregado automáticamente al mensaje cuando los pedidos por enlace están activos.</li>
             <li>Alimenta la utilidad atribuible (sobrantes vendidos).</li>
           </ul>
         </div>
@@ -470,13 +478,45 @@
     <span class="bloque-num">3</span>
     <div>
       <h2>Números de la panadería</h2>
-      <p>Costos, margen, utilidad, meta y cobro. Son los módulos que ve solo el dueño o la dueña.</p>
+      <p>Ingresos y gastos, costos, margen, utilidad, meta y cobro. Son los módulos que ve solo el dueño o la dueña.</p>
     </div>
   </div>
 
   <article class="modulo g-numeros">
     <div class="mod-cab">
       <span class="mod-num">09</span>
+      <div class="mod-tit"><h3>Estadísticas</h3><code>/app/estadisticas</code></div>
+      <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Muestra cuánto entró, cuánto salió y cuánto quedó en el periodo que elijas: <strong>un día específico</strong>, una <strong>semana</strong> de lunes a domingo o un <strong>mes</strong> calendario. Resume <strong>Ingresos</strong> (ventas de caja), <strong>Gastos</strong> y <strong>Utilidad</strong> (ingresos menos gastos), con el ticket promedio y cuántas ventas y gastos se registraron. También separa los ingresos por medio de pago, los gastos por categoría y, en semana o mes, muestra la gráfica día por día. Solo lo ve el dueño o la dueña; el ayudante no tiene acceso.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso</div>
+        <ol>
+          <li>Entra a <strong>Estadísticas</strong> desde el menú (Números) o desde el botón en Caja.</li>
+          <li>Elige <strong>Día</strong>, <strong>Semana</strong> o <strong>Mes</strong>.</li>
+          <li>Mueve la fecha con las flechas o escribe el día en el calendario; no se pueden elegir fechas futuras.</li>
+          <li>Lee los tres indicadores: <strong>Ingresos</strong>, <strong>Gastos</strong> y <strong>Utilidad</strong> (azul si es positiva, roja si es negativa).</li>
+          <li>Revisa el detalle por medio de pago y por categoría de gasto, y la gráfica día por día cuando miras una semana o un mes.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Saber si el día, la semana o el mes deja plata o está en rojo, y en qué se está yendo la plata.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Ver gastos, ingresos y utilidad de un día específico, una semana o un mes.</li>
+            <li>Solo disponible para el dueño o la dueña; el ayudante no lo ve ni puede entrar por la dirección.</li>
+            <li>Utilidad = ingresos de caja menos gastos del mismo periodo.</li>
+          </ul>
+        </div>
+        <div class="nota-mod"><b>Ojo:</b> esta utilidad es la de la caja del día a día. No es la “Utilidad atribuible” del acuerdo mensual, que se calcula aparte con cinco rubros.</div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-numeros">
+    <div class="mod-cab">
+      <span class="mod-num">10</span>
       <div class="mod-tit"><h3>Costos y precios</h3><code>/app/costos</code></div>
       <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
     </div>
@@ -507,7 +547,7 @@
 
   <article class="modulo g-numeros">
     <div class="mod-cab">
-      <span class="mod-num">10</span>
+      <span class="mod-num">11</span>
       <div class="mod-tit"><h3>Reporte de margen</h3><code>/app/margen</code></div>
       <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
     </div>
@@ -536,7 +576,7 @@
 
   <article class="modulo g-numeros">
     <div class="mod-cab">
-      <span class="mod-num">11</span>
+      <span class="mod-num">12</span>
       <div class="mod-tit"><h3>Utilidad atribuible</h3><code>/app/utilidad</code></div>
       <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
     </div>
@@ -566,7 +606,7 @@
 
   <article class="modulo g-numeros">
     <div class="mod-cab">
-      <span class="mod-num">12</span>
+      <span class="mod-num">13</span>
       <div class="mod-tit"><h3>Meta semanal</h3><code>/app/meta</code></div>
       <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
     </div>
@@ -595,7 +635,7 @@
 
   <article class="modulo g-numeros">
     <div class="mod-cab">
-      <span class="mod-num">13</span>
+      <span class="mod-num">14</span>
       <div class="mod-tit"><h3>Mi cobro</h3><code>/app/cobro</code></div>
       <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
     </div>
@@ -635,7 +675,7 @@
 
   <article class="modulo g-panaderia">
     <div class="mod-cab">
-      <span class="mod-num">14</span>
+      <span class="mod-num">15</span>
       <div class="mod-tit"><h3>Equipo</h3><code>/app/equipo</code></div>
       <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
     </div>
@@ -664,7 +704,7 @@
 
   <article class="modulo g-panaderia">
     <div class="mod-cab">
-      <span class="mod-num">15</span>
+      <span class="mod-num">16</span>
       <div class="mod-tit"><h3>Turnos y auditoría</h3><code>/app/auditoria</code></div>
       <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
     </div>
@@ -693,26 +733,28 @@
 
   <article class="modulo g-panaderia">
     <div class="mod-cab">
-      <span class="mod-num">16</span>
+      <span class="mod-num">17</span>
       <div class="mod-tit"><h3>Ajustes</h3><code>/app/ajustes</code></div>
       <div class="roles"><span class="rol rol-dueno">Dueño/a</span></div>
     </div>
-    <p class="que-hace"><span class="et">Qué hace</span> Reúne las preferencias de la panadería: <strong>margen mínimo saludable</strong> (de 0 % a 90 %, con botones rápidos de 20, 30, 40 y 50) y <strong>campañas de sobrantes recomendadas al día</strong> (de 0 a 10; 0 avisa siempre). Muestra los datos de tu panadería y de tu usuario, y en plegables los <strong>Fijos del acuerdo con YMRO-FLOUR</strong> y la <strong>Privacidad de tus datos</strong>.</p>
+    <p class="que-hace"><span class="et">Qué hace</span> Reúne las preferencias de la panadería: <strong>margen mínimo saludable</strong> (de 0 % a 90 %, con botones rápidos de 20, 30, 40 y 50), <strong>campañas de sobrantes recomendadas al día</strong> (de 0 a 10; 0 avisa siempre) y <strong>Pedidos por enlace</strong>: el WhatsApp donde quieres recibir los pedidos, el interruptor para activar o pausar los pedidos por el enlace <code>/p/</code>, y tu enlace de pedidos con botones Copiar y Compartir. Muestra los datos de tu panadería y de tu usuario, y en plegables los <strong>Fijos del acuerdo con YMRO-FLOUR</strong> y la <strong>Privacidad de tus datos</strong>.</p>
     <div class="mod-grid">
       <div class="pasos">
         <div class="et">Paso a paso</div>
         <ol>
           <li>Ajusta el margen mínimo y/o el límite de campañas diarias.</li>
+          <li>En <strong>Pedidos por enlace</strong>, escribe el WhatsApp que recibirá los pedidos y activa <strong>Recibir pedidos por el enlace</strong>. Sin WhatsApp no se puede activar; si lo pausas, tu enlace muestra un aviso y no recibe pedidos nuevos, pero los que ya tienes se conservan.</li>
+          <li>Copia o comparte tu enlace de pedidos (<code>/p/{cuenta_id}</code>) para difundirlo.</li>
           <li>Pulsa <strong>Guardar cambios</strong>.</li>
-          <li>Abre los plegables para consultar las reglas del acuerdo y la privacidad.</li>
-          <li>Usa los accesos directos a Costos y precios, Promociones, Equipo, bitácora y Mi cobro.</li>
+          <li>Abre los plegables para consultar las reglas del acuerdo y la privacidad, o usa los accesos directos a Costos y precios, Promociones, Equipo, bitácora y Mi cobro.</li>
         </ol>
       </div>
       <div class="lado">
-        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Adaptar las alertas y recomendaciones a tu forma de trabajar.</p></div>
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Adaptar las alertas y recomendaciones a tu forma de trabajar, y decidir cuándo recibes pedidos por el enlace y a qué WhatsApp llegan.</p></div>
         <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
           <ul>
-            <li>Configuración del margen mínimo y del límite de campañas.</li>
+            <li>Configuración del margen mínimo, del límite de campañas y de los pedidos por enlace (WhatsApp de pedidos y activar/pausar).</li>
+            <li>El pedido siempre se guarda aunque el cliente no alcance a enviar el WhatsApp; el resumen prearmado va al número configurado con <code>wa.me</code>.</li>
             <li>Comunica las reglas fijas del cobro.</li>
           </ul>
         </div>
@@ -727,17 +769,17 @@
     <span class="bloque-num">5</span>
     <div>
       <h2>El cliente final</h2>
-      <p>Páginas públicas a las que llega el vecino desde el QR o desde un mensaje de WhatsApp, sin usuario ni contraseña.</p>
+      <p>Páginas públicas a las que llega el vecino desde el QR, desde un mensaje de WhatsApp o desde tu enlace de pedidos, sin usuario ni contraseña.</p>
     </div>
   </div>
 
   <article class="modulo g-publico">
     <div class="mod-cab">
-      <span class="mod-num">17</span>
+      <span class="mod-num">18</span>
       <div class="mod-tit"><h3>Página pública de la panadería</h3><code>/r/{cuenta_id}</code></div>
       <div class="roles"><span class="rol rol-publico">Público</span></div>
     </div>
-    <p class="que-hace"><span class="et">Qué hace</span> Es la cara de la panadería para los vecinos, sin instalar nada ni crear cuenta. Tiene un solo formulario de registro para promociones: nombre, WhatsApp y la casilla obligatoria “Acepto recibir promociones…”. Al enviarlo, el cliente queda en la base de promociones para que la panadería le escriba por WhatsApp. No muestra productos ni precios y no recibe pedidos: solo muestra el nombre de la panadería y el formulario de registro.</p>
+    <p class="que-hace"><span class="et">Qué hace</span> Es la cara de la panadería para los vecinos que llegan desde el QR, sin instalar nada ni crear cuenta. Tiene un solo formulario de registro para promociones: nombre, WhatsApp y la casilla obligatoria “Acepto recibir promociones…”. Al enviarlo, el cliente queda en la base de promociones para que la panadería le escriba por WhatsApp y se le ofrece el botón <strong>Pide aquí para recoger</strong>, que lleva al enlace de pedidos <code>/p/</code>. Esta página no muestra productos ni precios y no recibe pedidos: solo muestra el nombre de la panadería y el formulario de registro.</p>
     <div class="mod-grid">
       <div class="pasos">
         <div class="et">Paso a paso (para el cliente)</div>
@@ -745,14 +787,14 @@
           <li>Abre el enlace o escanea el QR de la panadería.</li>
           <li>Escribe su nombre y su número de WhatsApp.</li>
           <li>Marca la casilla “Acepto recibir promociones de la panadería por WhatsApp”.</li>
-          <li>Pulsa <strong>Quiero recibir promociones</strong>. Verá el mensaje “¡Ya estás en la lista!” y podrá registrar otro número si quiere.</li>
+          <li>Pulsa <strong>Quiero recibir promociones</strong>. Verá el mensaje “¡Ya estás en la lista!”, podrá registrar otro número o tocar <strong>Pide aquí para recoger</strong> si quiere hacer un pedido.</li>
         </ol>
       </div>
       <div class="lado">
-        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Captar clientes para promociones sin tener que responder chats todo el día.</p></div>
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Captar clientes para promociones sin tener que responder chats todo el día y llevarlos al enlace de pedidos si quieren comprar.</p></div>
         <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
           <ul>
-            <li>URL pública <code>/r/{cuenta_id}</code> por panadería.</li>
+            <li>URL pública <code>/r/{cuenta_id}</code> por panadería, solo para registro y promociones.</li>
             <li>El formulario público solo crea clientes; nunca lee caja, costos, productos ni clientes.</li>
             <li>Consentimiento explícito para promociones.</li>
           </ul>
@@ -763,7 +805,40 @@
 
   <article class="modulo g-publico">
     <div class="mod-cab">
-      <span class="mod-num">18</span>
+      <span class="mod-num">19</span>
+      <div class="mod-tit"><h3>Enlace público de pedidos</h3><code>/p/{cuenta_id}</code></div>
+      <div class="roles"><span class="rol rol-publico">Público</span></div>
+    </div>
+    <p class="que-hace"><span class="et">Qué hace</span> Es el catálogo de la panadería para pedir y recoger, en un enlace aparte del QR de promociones. Muestra solo los productos activos de esa panadería, con foto genérica y precio; el cliente arma su pedido con cantidades, elige la fecha de recogida (obligatoria, entre hoy y los próximos 7 días) y opcionalmente una hora estimada, deja su nombre, WhatsApp y una nota, y envía. El pedido entra como <strong>Por confirmar</strong> y se paga al recoger: no hay cobro en línea. Después de enviarlo ve su código y el botón <strong>Enviar pedido por WhatsApp</strong>, que abre el chat con el resumen ya escrito al número que configuró la panadería (el pedido ya quedó guardado aunque no envíe el mensaje). Si la panadería pausa los pedidos, el enlace muestra un aviso amable y no recibe pedidos nuevos.</p>
+    <div class="mod-grid">
+      <div class="pasos">
+        <div class="et">Paso a paso (para el cliente)</div>
+        <ol>
+          <li>Abre el enlace de pedidos de la panadería (estado de WhatsApp, bio de redes, Google Maps, recibo o mensaje de promoción).</li>
+          <li>Toca <strong>Agregar</strong> en los productos que quieras y ajusta cantidades; pulsa <strong>Continuar</strong>.</li>
+          <li>Escribe tu nombre y WhatsApp, elige la fecha de recogida (hora opcional) y, si quieres, una nota.</li>
+          <li>Pulsa <strong>Enviar pedido</strong>. Verás el código y el estado “Por confirmar”.</li>
+          <li>Pulsa <strong>Enviar pedido por WhatsApp</strong> para mandar el resumen a la panadería; ella te confirmará o te escribirá si falta algún producto.</li>
+          <li>Ve a recogerlo el día elegido y paga en efectivo al recibirlo.</li>
+        </ol>
+      </div>
+      <div class="lado">
+        <div class="ayuda"><div class="et et-verde">En qué te ayuda</div><p>Recibir pedidos por el enlace sin depender de contestar chats, con precios y total calculados por la app y aviso de faltantes antes de confirmar.</p></div>
+        <div class="cumple"><div class="et et-azul">Requisitos que cumple</div>
+          <ul>
+            <li>Catálogo propio de la panadería con precios y fotos genéricas reutilizables.</li>
+            <li>Pedido Por confirmar con fecha de recogida obligatoria y hora opcional; sin pagos en línea.</li>
+            <li>Resumen prearmado por <code>wa.me</code> al WhatsApp de pedidos; límites anti-abuso y cálculo en el servidor.</li>
+          </ul>
+        </div>
+        <div class="nota-mod"><b>Ojo:</b> el enlace de pedidos no es el QR. Comparte la dirección <code>/p/{cuenta_id}</code> por texto o botón Compartir; no imprimas un QR de pedidos para no confundirlo con el QR de promociones.</div>
+      </div>
+    </div>
+  </article>
+
+  <article class="modulo g-publico">
+    <div class="mod-cab">
+      <span class="mod-num">20</span>
       <div class="mod-tit"><h3>Baja de promociones</h3><code>/baja/{token}</code></div>
       <div class="roles"><span class="rol rol-publico">Público</span></div>
     </div>
@@ -802,7 +877,7 @@
 
   <article class="modulo g-admin">
     <div class="mod-cab">
-      <span class="mod-num">19</span>
+      <span class="mod-num">21</span>
       <div class="mod-tit"><h3>Panaderías (administración)</h3><code>/admin</code></div>
       <div class="roles"><span class="rol rol-super">Superadmin</span></div>
     </div>
@@ -833,7 +908,7 @@
 
   <article class="modulo g-admin">
     <div class="mod-cab">
-      <span class="mod-num">20</span>
+      <span class="mod-num">22</span>
       <div class="mod-tit"><h3>Cobro e infraestructura</h3><code>/admin/cobro</code></div>
       <div class="roles"><span class="rol rol-super">Superadmin</span></div>
     </div>
@@ -880,15 +955,19 @@
     </thead>
     <tbody>
       <tr><td>Una sola app web, una sola base PostgreSQL, unas 10 panaderías, sin microservicios</td><td>Toda la aplicación</td><td>Astro SSR con Express embebido en un solo proyecto y una base de datos PostgreSQL; cada panadería queda aislada por <code>cuenta_id</code>. El diseño admite N panaderías; la demo trae 2.</td></tr>
-      <tr><td>URL pública <code>/r/{cuenta_id}</code> para cada panadería</td><td>Clientes y QR · Página pública</td><td>Cada panadería tiene su código y su dirección pública, que se usa en el QR, en el enlace para copiar y en los mensajes de promoción.</td></tr>
-      <tr><td>El formulario público solo crea clientes y nunca lee datos privados</td><td>Página pública</td><td>El endpoint público solo expone el nombre de la panadería y acepta el alta de clientes con consentimiento de promociones; no muestra productos, precios ni pedidos.</td></tr>
-      <tr><td>Roles: superadmin, dueño y ayudante (sin costos, recetas ni financiero)</td><td>Ingreso · Equipo · Administración</td><td>El servidor valida el rol en cada ruta y el menú oculta lo que no corresponde. El ayudante no entra a costos, margen, utilidad, meta, cobro, promociones, equipo, auditoría ni ajustes.</td></tr>
+      <tr><td>URL pública <code>/r/{cuenta_id}</code> para cada panadería</td><td>Clientes y QR · Página pública</td><td>Cada panadería tiene su código y su dirección pública de registro para promociones, que se usa en el QR, en el enlace para copiar y en los mensajes de promoción.</td></tr>
+      <tr><td>El formulario público solo crea clientes y nunca lee datos privados</td><td>Página pública</td><td>El endpoint público de <code>/r/</code> solo expone el nombre de la panadería y acepta el alta de clientes con consentimiento de promociones; no muestra productos, precios ni pedidos.</td></tr>
+      <tr><td>Pedidos remotos Fase 1: enlace aparte <code>/p/{cuenta_id}</code> para pedir y recoger</td><td>Enlace público de pedidos · Pedidos para recoger · Ajustes</td><td>Catálogo de esa panadería con precios, fotos genéricas, carrito y fecha de recogida obligatoria; el pedido entra Por confirmar, se calcula en el servidor, se paga al recoger y la panadería lo confirma, lo rechaza o escribe al cliente por WhatsApp. Sin pagos en línea ni API de WhatsApp.</td></tr>
+      <tr><td>Difusión del enlace de pedidos</td><td>Promociones · Clientes y QR · Ajustes</td><td>Se agrega automáticamente a los mensajes de promoción antes del enlace de baja; botones Copiar/Compartir; se comparte en estados, redes, Google Maps y respuestas rápidas, y se escribe en recibos o bolsas (sin QR de pedidos).</td></tr>
+      <tr><td>Roles: superadmin, dueño y ayudante (sin costos, recetas ni financiero)</td><td>Ingreso · Equipo · Administración</td><td>El servidor valida el rol en cada ruta y el menú oculta lo que no corresponde. El ayudante no entra a costos, margen, estadísticas, utilidad, meta, cobro, promociones, equipo, auditoría ni ajustes.</td></tr>
       <tr><td>Toda tabla de negocio filtrada por el <code>cuenta_id</code> de la sesión</td><td>Arquitectura de la app</td><td>La cuenta y el rol se derivan de la cookie de sesión, nunca del cuerpo ni de la URL; las llaves de negocio son compuestas <code>(cuenta_id, id)</code>.</td></tr>
       <tr><td>Costos y márgenes</td><td>Costos y precios</td><td>Insumos con precio, recetas, gas y rendimiento; costo por unidad y margen en pesos y porcentaje calculados al vuelo.</td></tr>
       <tr><td>Caja semanal + gastos + fiados + exportación</td><td>Caja</td><td>Ventas y gastos por semana, fiados con abonos y corte por rango de fechas que se descarga en CSV.</td></tr>
+      <tr><td>Registrar ventas de forma ágil en caja</td><td>Caja</td><td>Botón principal grande, catálogo completo agrupado por categoría, buscador arriba con sugerencias por prefijo (por ejemplo “alm” → Almojábana) y botón X para limpiar, cantidades con − / + o editables escribiendo el número, opción de dejar la ventana abierta para varias ventas, paso de confirmar y ventana de cobro con medio de pago, monto recibido y cambio, fecha solo de hoy y monto con separador de miles.</td></tr>
+      <tr><td>Ver gastos, ingresos y utilidad por día, semana o mes (solo dueño)</td><td>Estadísticas · Caja</td><td>Pantalla de Estadísticas solo para el dueño con vista Día (fecha específica), Semana y Mes; ingresos, gastos y utilidad de caja (ingresos menos gastos), ticket promedio, detalle por medio de pago y categoría de gasto, y gráfica día por día. El ayudante no ve el enlace ni puede entrar por la dirección o la API.</td></tr>
       <tr><td>Clientes/QR con consentimiento y baja</td><td>Clientes y QR · Página pública · Baja</td><td>QR descargable, consentimiento obligatorio para recibir promociones y enlace personal de baja o reactivación.</td></tr>
       <tr><td>Campañas de WhatsApp vía <code>wa.me</code> con confirmación “Ya envié”</td><td>Promociones de sobrantes</td><td>Un chat por cliente con enlace <code>wa.me</code> y texto listo; el envío se confirma a mano con “Ya envié”. No se usa la API de WhatsApp.</td></tr>
-      <tr><td>Pedidos para recoger</td><td>Pedidos para recoger</td><td>Cola con estados pendiente, listo, entregado y cancelado; se anotan en el mostrador, por llamada o WhatsApp y suman a la caja al entregarse. El QR solo registra clientes para promociones.</td></tr>
+      <tr><td>Pedidos para recoger</td><td>Pedidos para recoger · Enlace público de pedidos</td><td>Cola con estados por confirmar, pendiente, listo, entregado y cancelado; los del enlace entran Por confirmar con WhatsApp visible y los de mostrador, llamada o WhatsApp directo a la cola. Al entregar suman a la caja. El QR solo registra clientes para promociones.</td></tr>
       <tr><td>Clientes fijos B2B</td><td>Clientes fijos (B2B)</td><td>Planes recurrentes por días, hora y productos; las entregas de cada semana se generan solas y se cobran o se omiten.</td></tr>
       <tr><td>Encargos</td><td>Encargos</td><td>Pedidos especiales con fecha y hora de entrega, abono inicial, saldo, costo estimado y estados.</td></tr>
       <tr><td>Auditoría y turnos</td><td>Turnos y auditoría</td><td>Bitácora agrupada por día con quién hizo qué y cuándo, filtrable por tipo, fechas y texto.</td></tr>
@@ -898,7 +977,7 @@
       <tr><td>Cobro manual</td><td>Mi cobro · Cobro e infraestructura</td><td>El administrador registra el costo real del mes, genera los cobros y marca los pagos; el dueño ve su factura y su historial.</td></tr>
       <tr><td>Facturación: infraestructura repartida + mantenimiento de $250.000 cada 4 meses + cargo variable del 20 % con tope de $200.000/mes</td><td>Mi cobro · Cobro e infraestructura</td><td>El costo real de Amplify se reparte en partes iguales entre las panaderías activas; el mantenimiento se cobra en los meses 4, 8, 12…; el cargo variable es el 20 % de la utilidad positiva con tope mensual.</td></tr>
       <tr><td>UI en español colombiano, móvil con barra inferior (Inicio, Caja, Pedidos, Clientes, Más) y menú lateral en escritorio</td><td>Toda la interfaz</td><td>Copy cercano y sin jerga, colores semánticos (verde ingresos, rojo gastos, azul utilidad), secciones plegables y navegación adaptada a celular y computador.</td></tr>
-      <tr><td>Fuera de alcance del MVP</td><td>—</td><td>No se incluye dominio propio, app nativa, API de WhatsApp, facturación DIAN, mapas ni pasarela de pagos en línea.</td></tr>
+      <tr><td>Fuera de alcance del MVP</td><td>—</td><td>No se incluye dominio propio, app nativa, API de WhatsApp (el bot queda como Fase 2 solo si los pedidos remotos demuestran tracción), facturación DIAN, mapas ni pasarela de pagos en línea.</td></tr>
     </tbody>
   </table>
 </section>
@@ -916,7 +995,7 @@
   <div class="cierre-grid">
     <div class="caja">
       <h3>Datos de la demostración</h3>
-      <p>La base local arranca con dos panaderías de ejemplo. La página pública de la primera es <code>/r/c_01H</code> y la de la segunda <code>/r/c_02H</code>.</p>
+      <p>La base local arranca con dos panaderías de ejemplo. La página pública de promociones de la primera es <code>/r/c_01H</code> y la de la segunda <code>/r/c_02H</code>; sus enlaces de pedidos son <code>/p/c_01H</code> y <code>/p/c_02H</code>, ambos activos en la demo (La Espiga con el WhatsApp de pedidos 573001234567 y un pedido público de ejemplo, P-1046, en estado Por confirmar).</p>
       <table class="credenciales">
         <thead><tr><th>Perfil</th><th>Correo</th><th>Contraseña</th></tr></thead>
         <tbody>
@@ -932,11 +1011,13 @@
     <div class="caja">
       <h3>Glosario</h3>
       <div class="glosario">
-        <div><b>Cuenta:</b> cada panadería. Su código aparece en el enlace público.</div>
+        <div><b>Cuenta:</b> cada panadería. Su código aparece en los enlaces públicos <code>/r/</code> y <code>/p/</code>.</div>
+        <div><b>Pedido por confirmar:</b> pedido hecho desde el enlace <code>/p/</code> que la panadería todavía debe confirmar o rechazar; se paga al recoger.</div>
         <div><b>Fiado:</b> venta que el cliente paga después; admite abonos.</div>
         <div><b>Encargo:</b> pedido especial con fecha y hora de entrega.</div>
         <div><b>Cliente fijo (B2B):</b> negocio al que le entregas cada semana.</div>
         <div><b>Sobrante:</b> producto del día que ofreces con precio especial.</div>
+        <div><b>Utilidad de caja:</b> en Estadísticas, los ingresos del periodo menos los gastos del mismo periodo.</div>
         <div><b>Utilidad atribuible:</b> ganancia del mes que cuenta para el cargo variable.</div>
         <div><b>Cargo variable:</b> 20 % de la utilidad positiva, con tope de $200.000/mes.</div>
         <div><b>Margen:</b> lo que queda del precio después de insumos y gas, en pesos y %.</div>
@@ -951,14 +1032,15 @@
       <ul class="fuera-lista">
         <li>Dominio propio: se usa la dirección de Amplify.</li>
         <li>Aplicación móvil nativa: se usa la web desde el navegador del celular.</li>
-        <li>API de WhatsApp: los mensajes se abren con <code>wa.me</code> y los envía la persona.</li>
+        <li>API de WhatsApp: los mensajes se abren con <code>wa.me</code> y los envía la persona. Un bot de WhatsApp queda como Fase 2, solo si los pedidos por enlace demuestran tracción.</li>
         <li>Facturación electrónica DIAN.</li>
-        <li>Mapas y pasarela de pagos en línea.</li>
+        <li>Mapas y pasarela de pagos en línea: en los pedidos por enlace se paga al recoger, en efectivo.</li>
       </ul>
     </div>
     <div class="caja">
       <h3>Para tener en cuenta</h3>
-      <p><strong>Los mensajes de WhatsApp son manuales.</strong> La app abre el chat con el texto y el enlace de baja listos; nada sale solo y cada envío se marca “Ya envié”.</p>
+      <p><strong>Los mensajes de WhatsApp son manuales.</strong> La app abre el chat con el texto, el enlace de pedidos (si está activo) y el enlace de baja listos; nada sale solo y cada envío se marca “Ya envié”.</p>
+      <p><strong>Los pedidos del enlace quedan Por confirmar.</strong> La panadería los revisa en Pedidos, escribe al cliente si falta algo y los confirma o rechaza; el pago es al recoger.</p>
       <p><strong>Los cortes de caja se descargan en CSV</strong>, listos para abrir en Excel u hojas de cálculo.</p>
       <p><strong>Las fechas trabajan con la hora de Colombia</strong> (America/Bogota) y las semanas van de lunes a domingo.</p>
       <p><strong>Tus datos están separados de los de las demás panaderías</strong>: ninguna otra cuenta puede verlos ni escribir en ellos.</p>

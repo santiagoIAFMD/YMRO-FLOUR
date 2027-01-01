@@ -8,6 +8,7 @@ import { MEDIOS_PAGO, type MedioPago } from '../../services/caja';
 import { param } from '../../lib/http';
 import {
   cancelarPedido,
+  confirmarPedido,
   crearPedidoMostrador,
   entregarPedido,
   listarPedidos,
@@ -30,7 +31,7 @@ export function rutasPedidos(db: BaseDatos): Router {
   router.get('/pedidos', requiereSesion, async (req, res) => {
     const ctx = contextoUsuario(req);
     const estado = typeof req.query.estado === 'string' && req.query.estado ? req.query.estado : 'activos';
-    const permitidos = ['activos', 'pendiente', 'listo', 'entregado', 'cancelado', 'todos'];
+    const permitidos = ['activos', 'por_confirmar', 'pendiente', 'listo', 'entregado', 'cancelado', 'todos'];
     if (!permitidos.includes(estado)) throw badRequest('El filtro de estado de pedidos no es válido.');
     const desde = typeof req.query.desde === 'string' && req.query.desde ? req.query.desde : undefined;
     const hasta = typeof req.query.hasta === 'string' && req.query.hasta ? req.query.hasta : undefined;
@@ -103,12 +104,16 @@ export function rutasPedidos(db: BaseDatos): Router {
   router.patch('/pedidos/:id/estado', requiereSesion, async (req, res) => {
     const ctx = contextoUsuario(req);
     const body = req.body ?? {};
-    const estado = unoDe(body.estado, ['listo', 'entregado', 'cancelado'] as const, 'El nuevo estado del pedido');
+    const estado = unoDe(body.estado, ['pendiente', 'listo', 'entregado', 'cancelado'] as const, 'El nuevo estado del pedido');
     const motivo = textoOpcional(body.motivo, 200);
     if (body.medio_pago !== undefined && body.medio_pago !== null && body.medio_pago !== '') {
       unoDe(body.medio_pago, MEDIOS_PAGO, 'El medio de pago');
     }
-    if (estado === 'entregado') {
+    if (estado === 'pendiente') {
+      await db.tx(async (tx) => {
+        await confirmarPedido(tx, ctx, param(req, 'id'));
+      });
+    } else if (estado === 'entregado') {
       await db.tx(async (tx) => {
         await entregarPedido(tx, ctx, param(req, 'id'), { medio_pago: body.medio_pago as MedioPago | undefined });
       });
