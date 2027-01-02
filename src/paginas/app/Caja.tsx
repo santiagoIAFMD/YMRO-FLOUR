@@ -66,6 +66,7 @@ export function PaginaCaja() {
   const [semana, setSemana] = useState(() => lunesDe(hoyBogota()));
   const [hoja, setHoja] = useState<'venta' | 'gasto' | 'fiado' | 'corte' | null>(null);
   const [fiadoAbono, setFiadoAbono] = useState<Fiado | null>(null);
+  const [fiadoAumento, setFiadoAumento] = useState<Fiado | null>(null);
   const [verTodosMovimientos, setVerTodosMovimientos] = useState(false);
   const rango = rangoSemana(semana);
 
@@ -346,14 +347,14 @@ export function PaginaCaja() {
                       <div className="derecha">
                         <div className="negrita cifra">{pesos(f.saldo)}</div>
                         <div className="mas-pequeno texto-3">saldo</div>
-                        <Boton
-                          variante="primario"
-                          tamano="sm"
-                          style={{ marginTop: 6 }}
-                          onClick={() => setFiadoAbono(f)}
-                        >
-                          Abonar
-                        </Boton>
+                        <div className="flex gap-6 envolver" style={{ marginTop: 6, justifyContent: 'flex-end' }}>
+                          <Boton variante="secundario" tamano="sm" onClick={() => setFiadoAumento(f)}>
+                            Fiar más
+                          </Boton>
+                          <Boton variante="primario" tamano="sm" onClick={() => setFiadoAbono(f)}>
+                            Abonar
+                          </Boton>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -368,6 +369,7 @@ export function PaginaCaja() {
       {hoja === 'gasto' && <HojaGasto onCerrar={() => setHoja(null)} />}
       {hoja === 'fiado' && <HojaFiado onCerrar={() => setHoja(null)} />}
       {fiadoAbono && <HojaAbono fiado={fiadoAbono} onCerrar={() => setFiadoAbono(null)} />}
+      {fiadoAumento && <HojaAumento fiado={fiadoAumento} onCerrar={() => setFiadoAumento(null)} />}
       {hoja === 'corte' && <HojaCorte desdeInicial={rango.desde} hastaInicial={rango.hasta} onCerrar={() => setHoja(null)} />}
     </div>
   );
@@ -1240,6 +1242,75 @@ function HojaFiado({ onCerrar }: { onCerrar: () => void }) {
 }
 
 /* ===================== Hoja: abonar a un fiado ===================== */
+function HojaAumento({ fiado, onCerrar }: { fiado: Fiado; onCerrar: () => void }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [monto, setMonto] = useState('');
+  const [nota, setNota] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  const guardar = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const valor = aNumeroTexto(monto);
+    if (!Number.isFinite(valor) || valor <= 0) {
+      setError('Escribe cuánto más le vas a fiar.');
+      return;
+    }
+    setEnviando(true);
+    try {
+      const r = await api.post<{ fiado: Fiado }>(`/app/fiados/${fiado.id}/aumentos`, {
+        monto: valor,
+        nota: nota.trim() || undefined,
+      });
+      toast.exito(`Listo. ${fiado.cliente_nombre} ahora debe ${pesos(r.fiado.saldo)}.`);
+      await qc.invalidateQueries();
+      onCerrar();
+    } catch (err) {
+      setError(mensajeError(err));
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <Hoja
+      abierto
+      onCerrar={onCerrar}
+      titulo={`Fiar más a ${fiado.cliente_nombre}`}
+      subtitulo={`Hoy debe ${pesos(fiado.saldo)}. Lo nuevo se suma a este mismo fiado.`}
+      pie={
+        <>
+          <Boton variante="fantasma" onClick={onCerrar}>
+            Cancelar
+          </Boton>
+          <Boton variante="primario" type="submit" form="form-aumento" cargando={enviando} icono={Plus}>
+            Sumar al fiado
+          </Boton>
+        </>
+      }
+    >
+      <form id="form-aumento" className="columna gap-16" onSubmit={guardar} noValidate>
+        {error && <Alerta tipo="error">{error}</Alerta>}
+        <Campo etiqueta="¿Cuánto más le fías?" requerido htmlFor="aumento-monto" ayuda={`Saldo actual: ${pesos(fiado.saldo)}. `}>
+          <DineroInput id="aumento-monto" valor={monto} onCambiar={setMonto} placeholder="0" autoFocus maxDigitos={9} />
+        </Campo>
+        <Campo etiqueta="Nota" htmlFor="aumento-nota" ayuda="Opcional.">
+          <input
+            id="aumento-nota"
+            className="control"
+            maxLength={200}
+            placeholder="Qué le fiaste"
+            value={nota}
+            onChange={(e) => setNota(e.target.value)}
+          />
+        </Campo>
+      </form>
+    </Hoja>
+  );
+}
+
 function HojaAbono({ fiado, onCerrar }: { fiado: Fiado; onCerrar: () => void }) {
   const toast = useToast();
   const qc = useQueryClient();
@@ -1388,7 +1459,7 @@ function HojaCorte({
           <ErrorCaja error={corte.error} onReintentar={() => corte.refetch()} />
         ) : (
           <>
-            <div className="grid grid-kpi">
+            <div className="grid grid-kpi corte-kpis">
               <Kpi etiqueta="Ingresos" valor={pesos(d.totales.ventas_total)} tono="verde" />
               <Kpi etiqueta="Gastos" valor={pesos(d.totales.gastos_total)} tono="rojo" />
               <Kpi
@@ -1401,7 +1472,7 @@ function HojaCorte({
 
             <div className="grid grid-2">
               <div>
-                <div className="etiqueta-seccion" style={{ marginBottom: 8 }}>
+                <div className="etiqueta-seccion tono-verde" style={{ marginBottom: 8 }}>
                   Ventas por medio
                 </div>
                 <div className="columna gap-8">
@@ -1420,7 +1491,7 @@ function HojaCorte({
                 </div>
               </div>
               <div>
-                <div className="etiqueta-seccion" style={{ marginBottom: 8 }}>
+                <div className="etiqueta-seccion tono-rojo" style={{ marginBottom: 8 }}>
                   Gastos por categoría
                 </div>
                 <div className="columna gap-8">
@@ -1447,39 +1518,28 @@ function HojaCorte({
               {d.movimientos.length === 0 ? (
                 <span className="mas-pequeno texto-3">No hubo movimientos en estas fechas.</span>
               ) : (
-                <div className="tabla-envoltura">
-                  <table className="tabla">
-                    <thead>
-                      <tr>
-                        <th>Fecha</th>
-                        <th>Detalle</th>
-                        <th>Medio / categoría</th>
-                        <th className="num">Monto</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {d.movimientos.map((m) => (
-                        <tr key={`${m.tipo}-${m.id}`}>
-                          <td style={{ whiteSpace: 'nowrap' }}>{fechaCorta(m.fecha)}</td>
-                          <td>
-                            <strong>{m.descripcion}</strong>
-                            <div className="mas-pequeno texto-3">
-                              {m.tipo === 'venta' ? etiquetaOrigen(m.origen) : 'Gasto'}
-                              {m.registrado_por_nombre ? ` · ${m.registrado_por_nombre}` : ''}
-                            </div>
-                          </td>
-                          <td>
-                            {m.tipo === 'venta'
-                              ? etiquetaMedio(m.medio_pago)
-                              : `${etiquetaMedio(m.medio_pago)} · ${etiquetaCategoriaGasto(m.categoria)}`}
-                          </td>
-                          <td className={cx('num negrita', m.tipo === 'venta' ? 'texto-verde' : 'texto-rojo')}>
-                            {m.tipo === 'venta' ? '+' : '−'} {pesos(m.monto)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="lista">
+                  {d.movimientos.map((m) => (
+                    <div key={`${m.tipo}-${m.id}`} className="lista-item">
+                      <div className="crecer">
+                        <div className="lista-titulo">{m.descripcion}</div>
+                        <div className="lista-sub">
+                          {fechaCorta(m.fecha, true)}
+                          {' · '}
+                          {m.tipo === 'venta'
+                            ? etiquetaMedio(m.medio_pago)
+                            : `${etiquetaMedio(m.medio_pago)} · ${etiquetaCategoriaGasto(m.categoria)}`}
+                        </div>
+                        <div className="mas-pequeno texto-3">
+                          {m.tipo === 'venta' ? etiquetaOrigen(m.origen) : 'Gasto'}
+                          {m.registrado_por_nombre ? ` · ${m.registrado_por_nombre}` : ''}
+                        </div>
+                      </div>
+                      <div className={cx('negrita cifra', m.tipo === 'venta' ? 'texto-verde' : 'texto-rojo')} style={{ whiteSpace: 'nowrap' }}>
+                        {m.tipo === 'venta' ? '+' : '−'} {pesos(m.monto)}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -1489,37 +1549,27 @@ function HojaCorte({
                 <div className="etiqueta-seccion" style={{ marginBottom: 6 }}>
                   Fiados pendientes ({d.fiados_pendientes.length})
                 </div>
-                <div className="tabla-envoltura">
-                  <table className="tabla">
-                    <thead>
-                      <tr>
-                        <th>Cliente</th>
-                        <th>Desde</th>
-                        <th className="num">Monto</th>
-                        <th className="num">Abonado</th>
-                        <th className="num">Saldo</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {d.fiados_pendientes.map((f) => (
-                        <tr key={f.id}>
-                          <td>
-                            <strong>{f.cliente_nombre}</strong>
-                          </td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{fechaCorta(f.fecha)}</td>
-                          <td className="num">{pesos(f.monto)}</td>
-                          <td className="num">{pesos(f.abonado)}</td>
-                          <td className="num negrita">{pesos(f.saldo)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="lista">
+                  {d.fiados_pendientes.map((f) => (
+                    <div key={f.id} className="lista-item">
+                      <div className="crecer">
+                        <div className="lista-titulo">{f.cliente_nombre}</div>
+                        <div className="lista-sub">
+                          Desde {fechaCorta(f.fecha, true)} · fiado {pesos(f.monto)} · abonado {pesos(f.abonado)}
+                        </div>
+                      </div>
+                      <div className="derecha">
+                        <div className="negrita cifra" style={{ whiteSpace: 'nowrap' }}>{pesos(f.saldo)}</div>
+                        <div className="mas-pequeno texto-3">saldo</div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
           </>
         ))}
-      <p className="mas-pequeno texto-3">El CSV se abre en Excel o Google Sheets.</p>
+      <p className="mas-pequeno texto-3">El archivo se abre en Excel.</p>
     </Hoja>
   );
 }

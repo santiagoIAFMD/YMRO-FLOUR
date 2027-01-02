@@ -36,6 +36,25 @@ interface RespuestaClientes {
   stats: { total: number; aceptan: number; bajas: number };
 }
 
+function sinTildes(valor: string): string {
+  return valor.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+function coincidenciasCliente(clientes: Cliente[], busqueda: string): Cliente[] {
+  const texto = busqueda.trim();
+  if (!texto) return [];
+  const consulta = sinTildes(texto);
+  const digitos = texto.replace(/\D/g, '');
+  return clientes.filter((c) => {
+    const nombre = sinTildes(c.nombre);
+    const whatsapp = (c.whatsapp ?? '').replace(/\D/g, '');
+    const local = whatsapp.startsWith('57') && whatsapp.length > 2 ? whatsapp.slice(2) : whatsapp;
+    const porNombre = consulta.length > 0 && nombre.startsWith(consulta);
+    const porNumero = digitos.length >= 2 && (whatsapp.startsWith(digitos) || local.startsWith(digitos));
+    return porNombre || porNumero;
+  });
+}
+
 export function PaginaClientes() {
   useTitulo('Clientes y QR');
   const { usuario } = useAuth();
@@ -43,6 +62,8 @@ export function PaginaClientes() {
   const qc = useQueryClient();
   const confirmar = useConfirmar();
   const [busqueda, setBusqueda] = useState('');
+  const [elegidoId, setElegidoId] = useState<string | null>(null);
+  const [sugerenciasAbiertas, setSugerenciasAbiertas] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [copiadoEnlace, setCopiadoEnlace] = useState(false);
   const esDueno = usuario?.rol === 'dueno';
@@ -55,13 +76,15 @@ export function PaginaClientes() {
   const clientes = consulta.data?.clientes ?? [];
   const stats = consulta.data?.stats;
 
+  const sugerencias = useMemo(() => coincidenciasCliente(clientes, busqueda).slice(0, 6), [clientes, busqueda]);
   const filtrados = useMemo(() => {
-    const q = busqueda.trim().toLowerCase();
-    if (!q) return clientes;
-    return clientes.filter(
-      (c) => c.nombre.toLowerCase().includes(q) || c.whatsapp.includes(q.replace(/\D/g, '')),
-    );
-  }, [clientes, busqueda]);
+    if (elegidoId) {
+      const elegido = clientes.find((c) => c.id === elegidoId);
+      return elegido ? [elegido] : coincidenciasCliente(clientes, busqueda);
+    }
+    if (!busqueda.trim()) return clientes;
+    return coincidenciasCliente(clientes, busqueda);
+  }, [clientes, busqueda, elegidoId]);
 
   const cambiarConsentimiento = async (cliente: Cliente, aceptar: boolean) => {
     const ok = await confirmar(
@@ -150,7 +173,7 @@ export function PaginaClientes() {
           <section className="grid grid-kpi">
             <Kpi etiqueta="Clientes registrados" valor={stats.total} icono={Users} />
             <Kpi etiqueta="Aceptan promociones" valor={stats.aceptan} tono="verde" icono={BellRing} />
-            <Kpi etiqueta="Dados de baja" valor={stats.bajas} icono={BellOff} />
+            <Kpi etiqueta="Dados de baja" valor={stats.bajas} tono="rojo" icono={BellOff} />
           </section>
 
           <section className="grid grid-13">
@@ -164,11 +187,6 @@ export function PaginaClientes() {
                 QR para recibir promociones
               </div>
               <TarjetaQR cuentaId={cuentaId} nombre={nombreCuenta} />
-              <div className="tarjeta-pie">
-                Tus clientes escanean el QR o abren este enlace y se registran para recibir promociones por WhatsApp. Esta
-                página solo muestra el nombre de tu panadería y el formulario de registro; no muestra productos ni
-                precios.
-              </div>
 
               {enlacePedidos && (
                 <div style={{ borderTop: '1px solid var(--borde)', marginTop: 14, paddingTop: 14 }} className="columna gap-8">
@@ -196,9 +214,8 @@ export function PaginaClientes() {
 
             <div className="columna gap-16">
               <Truco>
-                <strong>Imprime el QR y pégalo en la caja.</strong> Cada cliente que lo escanee puede registrarse para
-                recibir tus promociones por WhatsApp. Tú decides a quién le escribes; la aplicación nunca envía mensajes
-                sola.
+                Imprime el QR y pégalo en la caja. Cada cliente que lo escanee puede registrarse para recibir tus
+                promociones por WhatsApp.
               </Truco>
               <div className="tarjeta">
                 <div className="tarjeta-cabecera">
@@ -220,29 +237,59 @@ export function PaginaClientes() {
             <div className="tarjeta-cabecera" style={{ alignItems: 'flex-start' }}>
               <div>
                 <h3>
-                  <Users size={19} aria-hidden /> Clientes del barrio
+                  <Users size={19} aria-hidden /> Clientes
                 </h3>
                 <p className="mas-pequeno texto-2" style={{ marginTop: 4 }}>
                   {clientes.length === 0
                     ? 'Todavía no hay clientes registrados.'
-                    : `${clientes.length} cliente(s) en tu lista.`}
+                    : `${clientes.length} ${clientes.length === 1 ? 'cliente' : 'clientes'} en tu lista.`}
                 </p>
               </div>
               {clientes.length > 0 && (
-                <div style={{ position: 'relative', minWidth: 200, flex: '0 1 280px' }}>
+                <div className="buscador-clientes">
                   <Search
                     size={16}
                     aria-hidden
-                    style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--tinta-3)' }}
+                    style={{ position: 'absolute', left: 12, top: 14, color: 'var(--tinta-3)' }}
                   />
                   <input
                     className="control"
                     style={{ paddingLeft: 36 }}
                     placeholder="Buscar por nombre o celular"
                     value={busqueda}
-                    onChange={(e) => setBusqueda(e.target.value)}
+                    onChange={(e) => {
+                      setBusqueda(e.target.value);
+                      setElegidoId(null);
+                      setSugerenciasAbiertas(true);
+                    }}
+                    onFocus={() => setSugerenciasAbiertas(true)}
+                    onBlur={() => window.setTimeout(() => setSugerenciasAbiertas(false), 150)}
                     aria-label="Buscar cliente"
+                    aria-autocomplete="list"
+                    aria-expanded={sugerenciasAbiertas && sugerencias.length > 0}
+                    role="combobox"
                   />
+                  {sugerenciasAbiertas && busqueda.trim() && sugerencias.length > 0 && (
+                    <ul className="buscador-clientes-sugerencias" role="listbox">
+                      {sugerencias.map((c) => (
+                        <li key={c.id}>
+                          <button
+                            type="button"
+                            role="option"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => {
+                              setBusqueda(c.nombre);
+                              setElegidoId(c.id);
+                              setSugerenciasAbiertas(false);
+                            }}
+                          >
+                            <strong>{c.nombre}</strong>
+                            <span>{mostrarWhatsapp(c.whatsapp)}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               )}
             </div>
@@ -274,7 +321,7 @@ export function PaginaClientes() {
                               <BellRing size={12} aria-hidden /> Acepta promociones
                             </Badge>
                           ) : (
-                            <Badge tipo="neutro">
+                            <Badge tipo={c.fecha_baja ? 'alerta' : 'neutro'}>
                               <BellOff size={12} aria-hidden /> {c.fecha_baja ? 'Se dio de baja' : 'No acepta promociones'}
                             </Badge>
                           )}

@@ -1229,6 +1229,17 @@ test('caja: resumen semanal, meta, gastos, fiados y corte CSV', async () => {
   assert.equal(r.json.fiado.estado, 'pagado');
   r = await maria('POST', `/api/app/fiados/${fiado.id}/abonos`, { body: { monto: 1, medio_pago: 'efectivo' } });
   assert.equal(r.status, 409, 'un fiado pagado no recibe más abonos');
+  r = await maria('POST', `/api/app/fiados/${fiado.id}/aumentos`, { body: { monto: 2000 } });
+  assert.equal(r.status, 409, 'un fiado pagado no se aumenta');
+
+  r = await maria('POST', '/api/app/caja/fiados', { body: { cliente_nombre: 'Vecino que fía de nuevo', monto: 1000 } });
+  assert.equal(r.status, 201, r.texto);
+  const fiadoExtra = r.json.fiado;
+  r = await maria('POST', `/api/app/fiados/${fiadoExtra.id}/aumentos`, { body: { monto: 2000, nota: 'Pan del día siguiente' } });
+  assert.equal(r.status, 201, r.texto);
+  assert.equal(r.json.fiado.monto, 3000);
+  assert.equal(r.json.fiado.saldo, 3000);
+  assert.equal(r.json.fiado.estado, 'pendiente');
 
   // Corte CSV: incluye el resumen y el detalle del rango pedido.
   r = await maria('GET', `/api/app/caja/corte.csv?desde=${hoy}&hasta=${hoy}`);

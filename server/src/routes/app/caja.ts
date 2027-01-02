@@ -268,6 +268,40 @@ export function rutasCaja(db: BaseDatos): Router {
     res.status(201).json({ fiado: await obtenerFiado(db, ctx.cuentaId, fiadoId) });
   });
 
+  router.post('/fiados/:id/aumentos', requiereSesion, async (req, res) => {
+    const ctx = contextoUsuario(req);
+    const body = req.body ?? {};
+    const extra = redondear(numeroRequerido(body.monto, 'El monto adicional', { min: 1, max: 999999999 }), 2);
+    const notaNueva = textoOpcionalEstricto(body.nota, 'La nota', 3, 200);
+
+    const fiadoId = await db.tx(async (tx) => {
+      const [fiado] = await tx.query('SELECT * FROM fiados WHERE cuenta_id = $1 AND id = $2', [ctx.cuentaId, param(req, 'id')]);
+      if (!fiado) throw notFound('No encontramos ese fiado.');
+      if (fiado.estado !== 'pendiente') throw conflict('Este fiado ya está pagado. Si le fías de nuevo, registra uno nuevo.');
+      const montoActual = redondear(Number(fiado.monto), 2);
+      const montoNuevo = redondear(montoActual + extra, 2);
+      if (montoNuevo > 999999999) throw badRequest('El fiado quedaría demasiado alto.');
+      const nota = [fiado.nota, notaNueva].filter(Boolean).join(' · ') || null;
+      await tx.query('UPDATE fiados SET monto = $3, nota = $4, actualizado_en = now() WHERE cuenta_id = $1 AND id = $2', [
+        ctx.cuentaId,
+        fiado.id,
+        montoNuevo,
+        nota,
+      ]);
+      await auditar(tx, auditorDesdeUsuario(ctx), {
+        categoria: 'fiados',
+        accion: 'fiado.aumentado',
+        entidad: 'fiado',
+        entidadId: fiado.id,
+        descripcion: `Aumentó el fiado de ${fiado.cliente_nombre} en $${Math.round(extra).toLocaleString('es-CO')}. El saldo sube sobre el mismo fiado.`,
+        datos: { monto_anterior: montoActual, monto_adicional: extra, monto_nuevo: montoNuevo },
+      });
+      return fiado.id as string;
+    });
+
+    res.status(201).json({ fiado: await obtenerFiado(db, ctx.cuentaId, fiadoId) });
+  });
+
   router.post('/fiados/:id/abonos', requiereSesion, async (req, res) => {
     const ctx = contextoUsuario(req);
     const body = req.body ?? {};

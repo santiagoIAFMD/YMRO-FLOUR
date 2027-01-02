@@ -905,6 +905,12 @@ select.control {
   text-transform: uppercase;
   color: var(--tinta-3);
 }
+.etiqueta-seccion.tono-verde {
+  color: var(--verde-oscuro);
+}
+.etiqueta-seccion.tono-rojo {
+  color: var(--rojo-oscuro);
+}
 
 .grid {
   display: grid;
@@ -931,6 +937,9 @@ select.control {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
   gap: 12px;
 }
+.corte-kpis {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+}
 .grid-13 {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
@@ -950,6 +959,7 @@ select.control {
   border-radius: var(--radio-md);
   padding: 15px 17px;
   min-width: 0;
+  container-type: inline-size;
 }
 .kpi-cabeza {
   display: flex;
@@ -994,12 +1004,13 @@ select.control {
 .kpi-valor {
   font-family: var(--fuente-titulo);
   font-weight: 800;
-  font-size: clamp(1.35rem, 1.15rem + 0.8vw, 1.72rem);
+  /* Se encoge con la tarjeta para que una cifra larga no se parta en dos líneas. */
+  font-size: clamp(0.92rem, 8.4cqi, 1.72rem);
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
   color: var(--tinta);
   letter-spacing: -0.025em;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 .kpi-pie {
   margin-top: 4px;
@@ -3198,6 +3209,55 @@ details.truco > summary svg {
   box-sizing: border-box;
   align-self: stretch;
 }
+.buscador-clientes {
+  position: relative;
+  min-width: min(100%, 16rem);
+  flex: 1 1 16rem;
+  max-width: 100%;
+}
+.buscador-clientes-sugerencias {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  box-shadow: var(--sombra-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.buscador-clientes-sugerencias button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  border-radius: 10px;
+  padding: 8px 10px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 44px;
+}
+.buscador-clientes-sugerencias button:hover,
+.buscador-clientes-sugerencias button[aria-selected='true'] {
+  background: var(--marca-suave);
+}
+.buscador-clientes-sugerencias strong {
+  font-size: 0.9rem;
+}
+.buscador-clientes-sugerencias span {
+  font-size: 0.78rem;
+  color: var(--tinta-2);
+}
+
 .url-caja code {
   flex: 1;
   min-width: 0;
