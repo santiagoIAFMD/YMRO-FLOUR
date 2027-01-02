@@ -110,8 +110,8 @@ export function App() {
           <Route path="b2b" element={<PaginaB2B />} />
           <Route path="clientes" element={<PaginaClientes />} />
 
-          <Route path="promociones" element={<Requiere roles={['dueno']} soloDueno><PaginaPromociones /></Requiere>} />
-          <Route path="promociones/:id" element={<Requiere roles={['dueno']} soloDueno><PaginaPromocionDetalle /></Requiere>} />
+          <Route path="promociones" element={<Requiere roles={['dueno', 'ayudante']}><PaginaPromociones /></Requiere>} />
+          <Route path="promociones/:id" element={<Requiere roles={['dueno', 'ayudante']}><PaginaPromocionDetalle /></Requiere>} />
 
           <Route path="costos" element={<Requiere roles={['dueno']} soloDueno><PaginaCostos /></Requiere>} />
           <Route path="costos/producto/nuevo" element={<Requiere roles={['dueno']} soloDueno><PaginaProductoEditar /></Requiere>} />

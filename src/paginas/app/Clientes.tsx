@@ -6,6 +6,7 @@ import {
   Copy,
   QrCode,
   Search,
+  Star,
   Share2,
   ShieldCheck,
   ShoppingBag,
@@ -22,6 +23,7 @@ import {
   Alerta,
   Badge,
   Boton,
+  cx,
   Cargando,
   ErrorCaja,
   Kpi,
@@ -40,7 +42,7 @@ function sinTildes(valor: string): string {
   return valor.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
-function coincidenciasCliente(clientes: Cliente[], busqueda: string): Cliente[] {
+export function coincidenciasCliente(clientes: Cliente[], busqueda: string): Cliente[] {
   const texto = busqueda.trim();
   if (!texto) return [];
   const consulta = sinTildes(texto);
@@ -65,8 +67,9 @@ export function PaginaClientes() {
   const [elegidoId, setElegidoId] = useState<string | null>(null);
   const [sugerenciasAbiertas, setSugerenciasAbiertas] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const [destacando, setDestacando] = useState<string | null>(null);
   const [copiadoEnlace, setCopiadoEnlace] = useState(false);
-  const esDueno = usuario?.rol === 'dueno';
+
 
   const consulta = useQuery({
     queryKey: ['clientes'],
@@ -85,6 +88,24 @@ export function PaginaClientes() {
     if (!busqueda.trim()) return clientes;
     return coincidenciasCliente(clientes, busqueda);
   }, [clientes, busqueda, elegidoId]);
+
+  const destacar = async (cliente: Cliente) => {
+    const siguiente = !cliente.destacado;
+    setDestacando(cliente.id);
+    try {
+      await api.patch(`/app/clientes/${cliente.id}/destacado`, { destacado: siguiente });
+      toast.exito(
+        siguiente
+          ? `${cliente.nombre} quedó destacado y saldrá de primero.`
+          : `${cliente.nombre} ya no está destacado.`,
+      );
+      await qc.invalidateQueries({ queryKey: ['clientes'] });
+    } catch (err) {
+      toast.error(mensajeError(err));
+    } finally {
+      setDestacando(null);
+    }
+  };
 
   const cambiarConsentimiento = async (cliente: Cliente, aceptar: boolean) => {
     const ok = await confirmar(
@@ -315,6 +336,16 @@ export function PaginaClientes() {
                     <div key={c.id} className="lista-item" style={{ alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                       <div className="crecer" style={{ minWidth: 190 }}>
                         <div className="flex gap-8 envolver" style={{ alignItems: 'center' }}>
+                          <button
+                            type="button"
+                            className={cx('estrella-cliente', c.destacado && 'activa')}
+                            aria-pressed={Boolean(c.destacado)}
+                            aria-label={c.destacado ? `Quitar destacado a ${c.nombre}` : `Destacar a ${c.nombre}`}
+                            disabled={destacando === c.id}
+                            onClick={() => destacar(c)}
+                          >
+                            <Star size={18} fill={c.destacado ? 'currentColor' : 'none'} aria-hidden />
+                          </button>
                           <span className="lista-titulo">{c.nombre}</span>
                           {acepta ? (
                             <Badge tipo="ok">
@@ -334,12 +365,11 @@ export function PaginaClientes() {
                           {acepta && c.fecha_consentimiento
                             ? `Aceptó el ${fechaHoraBogota(c.fecha_consentimiento)}`
                             : c.fecha_baja
-                              ? `Baja el ${fechaHoraBogota(c.fecha_baja)}${esDueno ? '' : ' · Solo el dueño puede reactivarlo'}`
+                              ? `Baja el ${fechaHoraBogota(c.fecha_baja)}`
                               : 'Sin consentimiento para promociones'}
                         </div>
                       </div>
-                      {esDueno && (
-                        <div className="derecha">
+                      <div className="derecha">
                           <Boton
                             variante={acepta ? 'peligro-suave' : 'secundario'}
                             tamano="sm"
@@ -349,8 +379,7 @@ export function PaginaClientes() {
                           >
                             {acepta ? 'Dar de baja' : 'Reactivar'}
                           </Boton>
-                        </div>
-                      )}
+                      </div>
                     </div>
                   );
                 })}

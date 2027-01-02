@@ -258,7 +258,8 @@ El enlace `/r/{cuenta_id}` (QR) no consulta ni crea pedidos: solo muestra el nom
 | Inicio, Caja, Fiados, Pedidos, Encargos, B2B | Sí | Sí | No |
 | Ver catálogo (sin costos) y clientes (sin campañas) | Sí | Sí | No |
 | Costos, recetas, insumos, cambiar precios, margen | Sí | No | No |
-| Campañas y baja/reactivación de clientes | Sí | No | No |
+| Campañas de promoción (crear, enviar y anotar vendidas) | Sí | Sí | No |
+| Baja y reactivación de clientes | Sí | Sí | No |
 | Estadísticas, utilidad atribuible, meta, cobro, equipo, auditoría | Sí | No | No |
 | Cuentas, pausa/eliminación, costo de infraestructura y cobros | No | No | Sí |
 

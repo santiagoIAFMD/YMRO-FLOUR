@@ -505,7 +505,7 @@ test('sesión y permisos: sin sesión 401, ayudante limitado, dueño completo', 
     ['GET', '/api/app/margen'],
     ['GET', `/api/app/utilidad?periodo=${periodo}`],
     ['GET', `/api/app/cobro?periodo=${periodo}`],
-    ['GET', '/api/app/campanas'],
+
     ['GET', '/api/app/equipo'],
     ['GET', '/api/app/auditoria'],
     ['GET', '/api/app/meta'],
@@ -519,6 +519,15 @@ test('sesión y permisos: sin sesión 401, ayudante limitado, dueño completo', 
     r = await ayudante(m, p, m === 'GET' ? undefined : {});
     assert.equal(r.status, 403, `ayudante ${m} ${p} → ${r.status} ${r.texto}`);
   }
+  r = await ayudante('GET', '/api/app/campanas');
+  assert.equal(r.status, 200, 'el ayudante puede ver las promociones');
+  const clientesAyudante = await ayudante('GET', '/api/app/clientes');
+  const paraDestacar = clientesAyudante.json.clientes[0];
+  r = await ayudante('PATCH', `/api/app/clientes/${paraDestacar.id}/destacado`, { body: { destacado: true } });
+  assert.equal(r.status, 200, r.texto);
+  assert.equal(r.json.cliente.destacado, true);
+  r = await ayudante('GET', '/api/app/clientes');
+  assert.equal(r.json.clientes[0].id, paraDestacar.id, 'el destacado queda de primero');
   r = await ayudante('GET', '/api/app/inicio');
   assert.equal(r.status, 200);
   assert.equal(r.json.solo_dueno, null);
@@ -531,8 +540,13 @@ test('sesión y permisos: sin sesión 401, ayudante limitado, dueño completo', 
   assert.equal(r.status, 201, r.texto);
   r = await ayudante('GET', '/api/app/clientes');
   assert.equal(r.status, 200);
-  r = await ayudante('PATCH', `/api/app/clientes/${r.json.clientes[0].id}/baja`, {});
-  assert.equal(r.status, 403, 'el ayudante no da de baja clientes');
+  const idClienteAyudante = r.json.clientes[0].id;
+  r = await ayudante('PATCH', `/api/app/clientes/${idClienteAyudante}/baja`, {});
+  assert.equal(r.status, 200, r.texto);
+  assert.equal(r.json.cliente.acepta_promociones, false);
+  r = await ayudante('PATCH', `/api/app/clientes/${idClienteAyudante}/reactivar`, {});
+  assert.equal(r.status, 200, r.texto);
+  assert.equal(r.json.cliente.acepta_promociones, true);
   r = await ayudante('GET', '/api/app/auditoria');
   assert.equal(r.status, 403);
 
@@ -875,8 +889,21 @@ test('promociones: solo clientes con consentimiento vigente, baja y reactivació
     },
   });
   assert.equal(r.status, 400, 'no se puede usar un cliente de otra panadería');
+  r = await maria('POST', '/api/app/campanas', {
+    body: {
+      producto_id: ctx.pandebono.id,
+      unidades_ofrecidas: 4,
+      cupos: 0,
+      cantidad_por_paquete: 2,
+      precio_paquete: 3000,
+      texto: 'Hola, hoy salió pandebono recién hecho.',
+      cliente_ids: [ctx.aceptan[1].id],
+    },
+  });
+  assert.equal(r.status, 201, r.texto);
+  assert.equal(r.json.campana.cupos, 0);
 
-  // El dueño puede dar de baja y reactivar; el ayudante no.
+  // Dueño y ayudante pueden dar de baja y reactivar.
   r = await maria('PATCH', `/api/app/clientes/${ctx.aceptan[0].id}/baja`, {});
   assert.equal(r.status, 200);
   assert.equal(r.json.cliente.acepta_promociones, false);
@@ -1537,7 +1564,7 @@ test('configuración, recetas y bitácora de auditoría', async () => {
   assert.ok(Array.isArray(r.json.solo_dueno.alertas_margen));
   assert.ok(r.json.pedidos_en_cola && r.json.encargos_proximos && Array.isArray(r.json.b2b_hoy));
   // La semilla ubica su campaña demo ayer, salvo el día 1 del mes (queda hoy).
-  const campanasEsperadasHoy = hoy.endsWith('-01') ? 2 : 1;
+  const campanasEsperadasHoy = hoy.endsWith('-01') ? 3 : 2;
   assert.equal(r.json.solo_dueno.campanas_hoy, campanasEsperadasHoy, `campañas de hoy (${hoy})`);
   r = await maria('GET', '/api/health');
   assert.deepEqual(r.json, { ok: true, modo_auth: 'local' });

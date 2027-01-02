@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { BaseDatos, Consultable } from '../../db/tipos';
-import { contextoUsuario, requiereDueno } from '../../lib/auth';
+import { contextoUsuario, requiereSesion } from '../../lib/auth';
 import {
   badRequest,
   booleano,
@@ -85,7 +85,7 @@ async function obtenerDetalleCampana(q: Consultable, cuentaId: string, campanaId
 export function rutasCampanas(db: BaseDatos): Router {
   const router = Router();
 
-  router.get('/campanas', requiereDueno, async (req, res) => {
+  router.get('/campanas', requiereSesion, async (req, res) => {
     const ctx = contextoUsuario(req);
     const config = await obtenerConfig(db, ctx.cuentaId);
     const filas = await db.query(
@@ -132,12 +132,15 @@ export function rutasCampanas(db: BaseDatos): Router {
     });
   });
 
-  router.post('/campanas', requiereDueno, async (req, res) => {
+  router.post('/campanas', requiereSesion, async (req, res) => {
     const ctx = contextoUsuario(req);
     const body = req.body ?? {};
     const productoId = typeof body.producto_id === 'string' ? body.producto_id : '';
     const unidadesOfrecidas = numeroRequerido(body.unidades_ofrecidas, 'Las unidades disponibles', { min: 1, max: 100000, entero: true });
-    const cupos = numeroRequerido(body.cupos, 'Los cupos', { min: 1, max: 10000, entero: true });
+    const cupos =
+      body.cupos === undefined || body.cupos === null || body.cupos === ''
+        ? 0
+        : numeroRequerido(body.cupos, 'La cantidad de clientes', { min: 0, max: 10000, entero: true });
     const cantidadPaquete = numeroRequerido(body.cantidad_por_paquete, 'La cantidad por persona', { min: 1, max: 10000, entero: true });
     const precioPaquete = redondear(numeroRequerido(body.precio_paquete, 'El precio del paquete', { min: 0, max: 100000000 }), 2);
     const texto = textoRequerido(body.texto, 'el mensaje de la campaña', 5, 1200);
@@ -209,13 +212,13 @@ export function rutasCampanas(db: BaseDatos): Router {
     res.status(201).json({ ...detalle, aviso_limite: avisoLimite });
   });
 
-  router.get('/campanas/:id', requiereDueno, async (req, res) => {
+  router.get('/campanas/:id', requiereSesion, async (req, res) => {
     const ctx = contextoUsuario(req);
     const detalle = await obtenerDetalleCampana(db, ctx.cuentaId, param(req, 'id'));
     res.json(detalle);
   });
 
-  router.patch('/campanas/:id/destinatarios/:destId', requiereDueno, async (req, res) => {
+  router.patch('/campanas/:id/destinatarios/:destId', requiereSesion, async (req, res) => {
     const ctx = contextoUsuario(req);
     const yaEnviado = booleano(req.body?.ya_enviado, 'El estado de envío');
     const [fila] = await db.query(
@@ -235,7 +238,7 @@ export function rutasCampanas(db: BaseDatos): Router {
     });
   });
 
-  router.patch('/campanas/:id', requiereDueno, async (req, res) => {
+  router.patch('/campanas/:id', requiereSesion, async (req, res) => {
     const ctx = contextoUsuario(req);
     const unidades = numeroRequerido(req.body?.unidades_vendidas, 'Las unidades vendidas', { min: 0, max: 100000, entero: true });
     const resultado = await db.tx(async (tx) => {

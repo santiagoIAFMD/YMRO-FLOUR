@@ -230,6 +230,7 @@ export interface Cliente {
   nombre: string;
   whatsapp: string;
   acepta_promociones: boolean;
+  destacado?: boolean;
   fecha_consentimiento: string | null;
   fecha_baja: string | null;
   creado_en: string | null;

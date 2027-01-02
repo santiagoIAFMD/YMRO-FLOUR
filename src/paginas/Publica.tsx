@@ -78,7 +78,7 @@ export function PaginaPublica() {
             <LogoSimbolo size={28} /> YMRO-FLOUR · Panadería de barrio
           </div>
           <h1>{data.cuenta.nombre}</h1>
-          <p>Regístrate para recibir por WhatsApp nuestras promociones de sobrantes.</p>
+          <p>Regístrate para recibir por WhatsApp nuestras promociones.</p>
         </div>
       </header>
 
@@ -147,7 +147,7 @@ function TabPromociones({ cuentaId, nombrePanaderia }: { cuentaId: string; nombr
             {listo}
           </p>
           <p className="mas-pequeno texto-3" style={{ maxWidth: '42ch' }}>
-            Te escribiremos solo cuando tengamos sobrantes con precio especial. Cada mensaje trae un enlace para darte de
+            Te escribiremos solo cuando tengamos una promoción. Cada mensaje trae una nota para darte de
             baja cuando quieras.
           </p>
           <div
@@ -196,7 +196,7 @@ function TabPromociones({ cuentaId, nombrePanaderia }: { cuentaId: string; nombr
             onChange={(e) => setNombre(e.target.value)}
           />
         </Campo>
-        <Campo etiqueta="Tu número de WhatsApp" requerido htmlFor="promo-whatsapp" ayuda="Con este número te enviaremos las promociones de sobrantes.">
+        <Campo etiqueta="Tu número de WhatsApp" requerido htmlFor="promo-whatsapp" ayuda="Con este número te enviaremos las promociones.">
           <input
             id="promo-whatsapp"
             className="control"

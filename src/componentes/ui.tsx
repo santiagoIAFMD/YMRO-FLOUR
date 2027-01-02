@@ -2,6 +2,7 @@ import {
   cloneElement,
   isValidElement,
   useEffect,
+  useRef,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactElement,
@@ -269,8 +270,15 @@ export function Alerta({
 }) {
   const PorDefecto = tipo === 'exito' ? Check : tipo === 'aviso' || tipo === 'error' ? AlertTriangle : Info;
   const IconoFinal = Icono ?? PorDefecto;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (tipo !== 'error' || !ref.current) return;
+    const cuerpo = ref.current.closest('.hoja-cuerpo');
+    if (cuerpo instanceof HTMLElement) cuerpo.scrollTo({ top: 0, behavior: 'smooth' });
+    else ref.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [tipo, children]);
   return (
-    <div className={cx(`alerta alerta-${tipo}`, className)} role={tipo === 'error' ? 'alert' : undefined}>
+    <div ref={ref} className={cx(`alerta alerta-${tipo}`, className)} role={tipo === 'error' ? 'alert' : undefined}>
       <IconoFinal size={18} aria-hidden />
       <div className="crecer">{children}</div>
     </div>

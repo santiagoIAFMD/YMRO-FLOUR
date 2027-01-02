@@ -44,7 +44,7 @@ const NAVEGACION: ItemNav[] = [
   { a: '/app/encargos', etiqueta: 'Encargos', icono: Cake, grupo: 'Día a día', descripcion: 'Tortas y pedidos especiales' },
   { a: '/app/b2b', etiqueta: 'Clientes fijos', icono: Store, grupo: 'Día a día', descripcion: 'Entregas recurrentes' },
   { a: '/app/clientes', etiqueta: 'Clientes y QR', icono: Users, grupo: 'Día a día', descripcion: 'Clientes del barrio y QR' },
-  { a: '/app/promociones', etiqueta: 'Promociones', icono: Megaphone, soloDueno: true, grupo: 'Crecimiento', descripcion: 'Campañas de sobrantes por WhatsApp' },
+  { a: '/app/promociones', etiqueta: 'Promociones', icono: Megaphone, grupo: 'Crecimiento', descripcion: 'Promociones por WhatsApp' },
   { a: '/app/costos', etiqueta: 'Costos y precios', icono: Calculator, soloDueno: true, grupo: 'Números', descripcion: 'Productos, recetas e insumos' },
   { a: '/app/margen', etiqueta: 'Reporte de margen', icono: TrendingUp, soloDueno: true, grupo: 'Números', descripcion: 'Margen de cada producto' },
   { a: '/app/estadisticas', etiqueta: 'Estadísticas', icono: BarChart3, soloDueno: true, grupo: 'Números', descripcion: 'Ingresos, gastos y utilidad por día, semana o mes' },

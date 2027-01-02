@@ -6,7 +6,6 @@ import {
   Check,
   CheckCheck,
   ClipboardCopy,
-  Info,
   Megaphone,
   MessageCircle,
   Phone,
@@ -83,12 +82,15 @@ function ContenidoCampana({ data }: { data: DetalleCampana }) {
   );
   const enlacePedidos = cuentaId ? urlPedidosPanaderia(cuentaId) : '';
 
+  const esDueno = usuario?.rol === 'dueno';
   const mensajePara = (d: (typeof destinatarios)[number]) => {
-    const partes = [campana.texto];
+    const nombre = d.cliente_nombre.split(' ')[0] || d.cliente_nombre;
+    const texto = campana.texto.replaceAll('{nombre}', nombre);
+    const partes = [texto];
     if (pedidosActivos && enlacePedidos) {
-      partes.push(`¿Quieres apartar productos para recoger? Pide aquí: ${enlacePedidos}`);
+      partes.push(`🛒 Si además quieres pedir otros productos para recoger, puedes armar tu pedido aquí:\n${enlacePedidos}`);
     }
-    partes.push(`Para no recibir más promociones, entra aquí: ${urlBaja(d.token_baja)}`);
+    partes.push(`⚠️ Si más adelante prefieres no recibir estas promociones, puedes ingresar y darte de baja aquí: ${urlBaja(d.token_baja)}`);
     return partes.join('\n\n');
   };
 
@@ -137,7 +139,7 @@ function ContenidoCampana({ data }: { data: DetalleCampana }) {
     <>
       <header className="cabecera-pagina">
         <div className="cabecera-pagina-titulo">
-          <span className="etiqueta-seccion">Campaña de sobrantes</span>
+          <span className="etiqueta-seccion">Promoción</span>
           <h1>{campana.producto_nombre}</h1>
           <p className="cabecera-pagina-sub">
             {campana.creado_en ? `Creada el ${fechaHoraBogota(campana.creado_en)}. ` : ''}Envía cada mensaje por WhatsApp y marca “Ya envié”.
@@ -169,7 +171,11 @@ function ContenidoCampana({ data }: { data: DetalleCampana }) {
         <Kpi
           etiqueta="Oferta"
           valor={`${campana.cantidad_por_paquete} × ${pesos(campana.precio_paquete)}`}
-          pie={`${pesos(campana.precio_promocional_unidad)} por unidad · ${campana.cupos} cupo(s)`}
+          pie={
+            campana.cupos > 0
+              ? `${pesos(campana.precio_promocional_unidad)} por unidad · primeras ${campana.cupos} ${campana.cupos === 1 ? 'persona' : 'personas'}`
+              : `${pesos(campana.precio_promocional_unidad)} por unidad`
+          }
           tono="marca"
         />
         <Kpi
@@ -177,13 +183,15 @@ function ContenidoCampana({ data }: { data: DetalleCampana }) {
           valor={campana.unidades_ofrecidas}
           pie={`Vendidas: ${campana.unidades_vendidas}`}
         />
-        <Kpi etiqueta="Costo unitario" valor={pesos(costo)} pie="Al momento de la campaña" />
-        <Kpi
-          etiqueta="Utilidad del sobrante"
-          valor={pesos(utilidad_sobrante)}
-          tono={utilidad_sobrante < 0 ? 'rojo' : 'verde'}
-          pie={`${campana.unidades_vendidas} × (${pesos(campana.precio_promocional_unidad)} − ${pesos(costo)})`}
-        />
+        {esDueno && <Kpi etiqueta="Costo unitario" valor={pesos(costo)} pie="Al momento de la campaña" />}
+        {esDueno && (
+          <Kpi
+            etiqueta="Utilidad de la promoción"
+            valor={pesos(utilidad_sobrante)}
+            tono={utilidad_sobrante < 0 ? 'rojo' : 'verde'}
+            pie={`${campana.unidades_vendidas} × (${pesos(campana.precio_promocional_unidad)} − ${pesos(costo)})`}
+          />
+        )}
       </section>
 
       <section className="grid grid-13">
@@ -208,26 +216,9 @@ function ContenidoCampana({ data }: { data: DetalleCampana }) {
           </div>
           <div className="mensaje-previa">{campana.texto}</div>
           <p className="mas-pequeno texto-2 mt-8">
-            A cada mensaje se le agrega automáticamente un enlace personal para darse de baja (<code>/baja/…</code>,
-            distinto para cada cliente).
-            {pedidosActivos ? (
-              <>
-                {' '}
-                Antes de ese enlace también se agrega tu enlace de pedidos para recoger (<code>/p/…</code>), para que
-                quien quiera apartar productos lo haga por ahí.
-              </>
-            ) : (
-              <>
-                {' '}
-                Si activas los pedidos por enlace en <Link to="/app/ajustes">Ajustes</Link>, también se agregará tu
-                enlace de pedidos para recoger antes del enlace de baja.
-              </>
-            )}
+            Al abrir el chat se agregan, aparte del texto, el enlace para pedir otros productos y una nota breve para
+            salir de la lista. Apartar esta promoción se hace respondiendo por el mismo chat.
           </p>
-          <Alerta tipo="info" icono={Info}>
-            La aplicación no envía mensajes automáticamente. Al pulsar “Enviar por WhatsApp” se abre tu WhatsApp con el
-            texto listo; tú decides si lo envías y luego marcas “Ya envié”.
-          </Alerta>
         </div>
 
         {/* ===== Registro de ventas ===== */}
@@ -239,8 +230,7 @@ function ContenidoCampana({ data }: { data: DetalleCampana }) {
               </h3>
             </div>
             <p className="mas-pequeno texto-2" style={{ marginBottom: 10 }}>
-              Anota las unidades que efectivamente vendiste con esta promoción. Solo las vendidas cuentan para la
-              utilidad atribuible del mes.
+              Anota las unidades que vendiste con esta promoción.
             </p>
             <div className="flex gap-8 envolver" style={{ alignItems: 'flex-end' }}>
               <div className="crecer" style={{ minWidth: 140 }}>
@@ -269,22 +259,24 @@ function ContenidoCampana({ data }: { data: DetalleCampana }) {
                 Guardar vendidas
               </Boton>
             </div>
-            <div
-              className="flex entre envolver mt-12"
-              style={{
-                background: 'var(--superficie-2)',
-                border: '1px solid var(--borde)',
-                borderRadius: 12,
-                padding: '10px 12px',
-                gap: 8,
-              }}
-            >
-              <span className="mas-pequeno texto-2">Utilidad con las unidades escritas arriba</span>
-              <strong className={cx('cifra', utilidadViva < 0 ? 'texto-rojo' : 'texto-verde')} style={{ fontSize: '1.15rem' }}>
-                {pesos(utilidadViva)}
-              </strong>
-            </div>
-            {costo <= 0 && (
+            {esDueno && (
+              <div
+                className="flex entre envolver mt-12"
+                style={{
+                  background: 'var(--superficie-2)',
+                  border: '1px solid var(--borde)',
+                  borderRadius: 12,
+                  padding: '10px 12px',
+                  gap: 8,
+                }}
+              >
+                <span className="mas-pequeno texto-2">Utilidad con las unidades escritas arriba</span>
+                <strong className={cx('cifra', utilidadViva < 0 ? 'texto-rojo' : 'texto-verde')} style={{ fontSize: '1.15rem' }}>
+                  {pesos(utilidadViva)}
+                </strong>
+              </div>
+            )}
+            {esDueno && costo <= 0 && (
               <Alerta tipo="aviso" className="mt-12">
                 El producto no tiene costo de receta (costo $ 0), así que la utilidad se calcula como si no costara
                 producirlo. Actualiza la receta en Costos y precios para un cálculo confiable.
@@ -310,8 +302,8 @@ function ContenidoCampana({ data }: { data: DetalleCampana }) {
                 <strong>{pesos(campana.precio_promocional_unidad)}</strong>
               </div>
               <div className="lista-item" style={{ padding: '8px 0' }}>
-                <span className="texto-2">Cupos ofrecidos</span>
-                <strong>{campana.cupos}</strong>
+                <span className="texto-2">Cantidad de clientes</span>
+                <strong>{campana.cupos > 0 ? campana.cupos : 'Sin tope'}</strong>
               </div>
               <div className="lista-item" style={{ padding: '8px 0 0' }}>
                 <span className="texto-2">Destinatarios</span>

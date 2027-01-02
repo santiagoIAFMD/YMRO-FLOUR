@@ -7,11 +7,12 @@ import {
   Copy,
   Info,
   Megaphone,
-  MessageCircle,
   Plus,
+  Search,
   Share2,
   ShoppingBag,
   Sparkles,
+  Star,
   Users,
 } from 'lucide-react';
 import { api, mensajeError, urlPedidosPanaderia } from '../../lib/api';
@@ -35,6 +36,7 @@ import {
   cx,
 } from '../../componentes/ui';
 import { useToast } from '../../componentes/Toast';
+import { coincidenciasCliente } from './Clientes';
 
 interface RespuestaCampanas {
   campanas: Campana[];
@@ -96,9 +98,9 @@ export function PaginaPromociones() {
       <header className="cabecera-pagina">
         <div className="cabecera-pagina-titulo">
           <span className="etiqueta-seccion">Crecimiento</span>
-          <h1>Promociones de sobrantes</h1>
+          <h1>Promociones</h1>
           <p className="cabecera-pagina-sub">
-            Campañas de sobrantes por WhatsApp. Tú envías cada mensaje.
+            Ofrece productos recién hechos por WhatsApp. Tú envías cada mensaje.
           </p>
         </div>
         <div className="cabecera-pagina-acciones">
@@ -138,7 +140,7 @@ export function PaginaPromociones() {
           )}
 
           <Truco>
-            <strong>¿Cómo funciona?</strong> Armas la campaña con el producto, la cantidad de sobrantes y el precio
+            <strong>¿Cómo funciona?</strong> Armas la promoción con el producto, las unidades disponibles y el precio
             especial. Luego abres cada chat de WhatsApp con el mensaje listo (incluye tu enlace de pedidos para recoger,
             si está activo, y el enlace para darse de baja) y marcas “Ya envié” cuando lo hayas mandado. Al final anotas
             cuántas unidades vendiste y verás tu utilidad.
@@ -186,7 +188,7 @@ export function PaginaPromociones() {
                 </div>
                 <h3>Aún no has creado campañas</h3>
                 <p>
-                  Cuando te sobre pandebono, buñuelo o cualquier producto del día, crea una campaña de sobrantes y
+                  Cuando quieras ofrecer pandebono, buñuelo o cualquier producto del día, crea una promoción y
                   ofrécelo a tus clientes del barrio con un precio especial.
                 </p>
                 <Boton variante="primario" icono={Plus} onClick={() => setNuevaAbierta(true)}>
@@ -204,7 +206,7 @@ export function PaginaPromociones() {
                         <Megaphone size={19} aria-hidden /> {c.producto_nombre}
                       </h3>
                       <div className="mas-pequeno texto-3" style={{ marginTop: 4 }}>
-                        {c.creado_en ? `Creada el ${fechaCorta(c.creado_en.slice(0, 10), true)}` : 'Campaña de sobrantes'}
+                        {c.creado_en ? `Creada el ${fechaCorta(c.creado_en.slice(0, 10), true)}` : 'Promoción'}
                       </div>
                     </div>
                     <Badge tipo={c.enviados === c.total_destinatarios && c.total_destinatarios > 0 ? 'ok' : 'marca'}>
@@ -256,10 +258,46 @@ export function PaginaPromociones() {
 }
 
 /* ===================== Hoja: nueva campaña ===================== */
+function textoCantidadClientes(cupos: number): string {
+  if (cupos <= 0) return '';
+  if (cupos === 1) return 'Esta promoción es solo para la primera persona que llegue o que nos escriba para apartarla.';
+  return `Esta promoción es solo para las primeras ${cupos} personas que lleguen o que nos escriban para apartarla.`;
+}
+
+function sugerirTextoPromo(
+  nombreProducto: string,
+  cant: number,
+  precio: number,
+  unds: number,
+  cupos: number,
+  panaderia: string,
+): string {
+  const precioTexto = Number.isFinite(precio) && precio > 0 ? pesos(precio) : '';
+  const oferta =
+    cant > 0 && precioTexto
+      ? `Llévate ${cant} ${cant === 1 ? 'unidad' : 'unidades'} por ${precioTexto}.`
+      : '';
+  const disponibles =
+    unds > 0 ? `Hoy tenemos ${unds} ${unds === 1 ? 'unidad lista' : 'unidades listas'}.` : '';
+  const limite = textoCantidadClientes(cupos);
+  return [
+    `¡Hola, {nombre}! :) Te escribe ${panaderia}.`,
+    `🍞 Hoy salió ${nombreProducto} recién hecho y te lo dejamos en promoción.`,
+    [oferta, disponibles].filter(Boolean).join(' '),
+    limite,
+    'Si te gusta, respóndeme por este mismo chat y te lo aparto.',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
 function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
   const toast = useToast();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { usuario } = useAuth();
+  const panaderia = usuario?.cuenta?.nombre ?? 'tu panadería';
+  const esDueno = usuario?.rol === 'dueno';
 
   const productos = useQuery({
     queryKey: ['productos-costos'],
@@ -272,7 +310,10 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
 
   const [productoId, setProductoId] = useState('');
   const [unidades, setUnidades] = useState('20');
-  const [cupos, setCupos] = useState('5');
+  const [cupos, setCupos] = useState('');
+  const [busquedaCliente, setBusquedaCliente] = useState('');
+  const [sugerenciasAbiertas, setSugerenciasAbiertas] = useState(false);
+  const [destacando, setDestacando] = useState<string | null>(null);
   const [cantidadPaquete, setCantidadPaquete] = useState('4');
   const [precioPaquete, setPrecioPaquete] = useState('');
   const [texto, setTexto] = useState('');
@@ -298,11 +339,9 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
   const utilidadPotencial = utilidadUnidad * nUnidades;
   const sinReceta = producto ? costoUnitario <= 0 : false;
 
-  const sugerirTexto = (prod: ProductoDetalle | undefined, cant: number, precio: number, unds: number) => {
-    const nombre = prod?.nombre ?? 'producto';
-    const precioTexto = Number.isFinite(precio) && precio > 0 ? pesos(precio) : '$ 0';
-    return `¡Hola! Hoy nos quedaron sobrantes de ${nombre} recién hechos. Tenemos ${unds} unidad(es) disponibles: llévate ${cant} por ${precioTexto}. Si quieres te los aparto, respóndeme por aquí.`;
-  };
+  const nCupos = cupos.trim() === '' ? 0 : Number(cupos);
+  const sugerirTexto = (prod: ProductoDetalle | undefined, cant: number, precio: number, unds: number, clientesTope = nCupos) =>
+    sugerirTextoPromo(prod?.nombre ?? 'este producto', cant, precio, unds, clientesTope, panaderia);
 
   const elegirProducto = (id: string) => {
     setProductoId(id);
@@ -332,6 +371,26 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
     });
 
   const todosMarcados = elegibles.length > 0 && seleccionados.size === elegibles.length;
+  const clientesVisibles = useMemo(() => {
+    const q = busquedaCliente.trim();
+    const base = q ? coincidenciasCliente(elegibles, q) : elegibles;
+    return [...base].sort((a, b) => Number(Boolean(b.destacado)) - Number(Boolean(a.destacado)) || a.nombre.localeCompare(b.nombre, 'es'));
+  }, [elegibles, busquedaCliente]);
+  const sugerenciasCliente = busquedaCliente.trim() ? clientesVisibles.slice(0, 6) : [];
+
+  const destacar = async (cliente: Cliente) => {
+    const siguiente = !cliente.destacado;
+    setDestacando(cliente.id);
+    try {
+      await api.patch(`/app/clientes/${cliente.id}/destacado`, { destacado: siguiente });
+      toast.exito(siguiente ? `${cliente.nombre} quedó destacado y saldrá de primero.` : `${cliente.nombre} ya no está destacado.`);
+      await qc.invalidateQueries({ queryKey: ['clientes'] });
+    } catch (err) {
+      toast.error(mensajeError(err));
+    } finally {
+      setDestacando(null);
+    }
+  };
 
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
@@ -344,8 +403,8 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
       setError('Escribe cuántas unidades tienes disponibles (número entero).');
       return;
     }
-    if (!Number.isInteger(Number(cupos)) || Number(cupos) < 1) {
-      setError('Escribe cuántos cupos o paquetes vas a ofrecer.');
+    if (cupos.trim() !== '' && (!Number.isInteger(nCupos) || nCupos < 0)) {
+      setError('La cantidad de clientes debe ser un número entero, o déjala vacía.');
       return;
     }
     if (!Number.isInteger(nCantidad) || nCantidad < 1) {
@@ -356,9 +415,9 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
       setError('Escribe el precio del paquete.');
       return;
     }
-    if (nCantidad * Number(cupos) > nUnidades) {
+    if (nCupos > 0 && nCantidad * nCupos > nUnidades) {
       setError(
-        `Los cupos no cuadran: ${cupos} paquete(s) de ${nCantidad} unidad(es) suman ${Number(cupos) * nCantidad} unidades y solo tienes ${nUnidades} disponibles.`,
+        `Con ${nCupos} ${nCupos === 1 ? 'cliente' : 'clientes'} de ${nCantidad} ${nCantidad === 1 ? 'unidad' : 'unidades'} se necesitan ${nCupos * nCantidad} unidades y solo tienes ${nUnidades} disponibles.`,
       );
       return;
     }
@@ -375,7 +434,7 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
       const r = await api.post<DetalleCampana & { aviso_limite: boolean }>('/app/campanas', {
         producto_id: productoId,
         unidades_ofrecidas: nUnidades,
-        cupos: Number(cupos),
+        cupos: nCupos,
         cantidad_por_paquete: nCantidad,
         precio_paquete: nPrecio,
         texto: texto.trim(),
@@ -403,8 +462,8 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
     <Hoja
       abierto
       onCerrar={onCerrar}
-      titulo="Nueva campaña de sobrantes"
-      subtitulo="Ofrece lo que te sobró del día con un precio especial a los clientes que aceptan promociones."
+      titulo="Nueva promoción"
+      subtitulo="Ofrece un producto recién hecho, con un precio especial, a quienes aceptan promociones."
       ancho="ancha"
       pie={
         <>
@@ -447,7 +506,7 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
 
           {activos.length > 0 && (
             <>
-              <Campo etiqueta="Producto con sobrantes" requerido htmlFor="camp-producto">
+              <Campo etiqueta="Producto" requerido htmlFor="camp-producto">
                 <select
                   id="camp-producto"
                   className="control"
@@ -457,13 +516,13 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
                   <option value="">Elige un producto…</option>
                   {activos.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.nombre} · precio de lista {pesos(p.precio_venta)} · costo {pesos(p.costo_unitario)}
+                      {p.nombre}
                     </option>
                   ))}
                 </select>
               </Campo>
 
-              {producto && (
+              {esDueno && producto && (
                 <div className={cx('caja-viva', utilidadUnidad < 0 && 'alerta')}>
                   <div>
                     <div className="dato-etiqueta">Precio de lista</div>
@@ -486,7 +545,7 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
                 </div>
               )}
 
-              {producto && sinReceta && (
+              {esDueno && producto && sinReceta && (
                 <Alerta tipo="aviso">
                   <strong>{producto.nombre} no tiene receta o su costo es $ 0.</strong> La utilidad del sobrante se
                   calculará con costo $ 0. Actualiza su receta en <Link to={`/app/costos/producto/${producto.id}`}>Costos y precios</Link>{' '}
@@ -494,7 +553,7 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
                 </Alerta>
               )}
 
-              {producto && Number.isFinite(precioUnitario) && precioUnitario > 0 && utilidadUnidad < 0 && (
+              {esDueno && producto && Number.isFinite(precioUnitario) && precioUnitario > 0 && utilidadUnidad < 0 && (
                 <Alerta tipo="aviso">
                   El precio promocional por unidad ({pesos(precioUnitario)}) es menor que el costo unitario (
                   {pesos(costoUnitario)}). Cada unidad vendida restará {pesos(Math.abs(utilidadUnidad))} a tu utilidad
@@ -503,7 +562,7 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
               )}
 
               <div className="campo-fila campo-fila-3">
-                <Campo etiqueta="Unidades disponibles" requerido htmlFor="camp-unidades" ayuda="Total de sobrantes.">
+                <Campo etiqueta="Unidades disponibles" requerido htmlFor="camp-unidades" ayuda="Cuántas tienes listas para ofrecer.">
                   <input
                     id="camp-unidades"
                     className="control"
@@ -515,20 +574,38 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
                     onChange={(e) => cambiarUnidades(e.target.value)}
                   />
                 </Campo>
-                <Campo etiqueta="Cupos (paquetes)" requerido htmlFor="camp-cupos" ayuda="A cuántos clientes."
->
+                <Campo
+                  etiqueta="Cantidad de clientes"
+                  htmlFor="camp-cupos"
+                  ayuda="Opcional. Si lo dejas vacío o en 0, el mensaje no menciona un tope."
+                >
                   <input
                     id="camp-cupos"
                     className="control"
                     type="number"
                     inputMode="numeric"
-                    min={1}
+                    min={0}
                     step={1}
+                    placeholder="Sin tope"
                     value={cupos}
-                    onChange={(e) => setCupos(e.target.value)}
+                    onChange={(e) => {
+                      const valor = e.target.value;
+                      setCupos(valor);
+                      if (!textoEditado) {
+                        setTexto(
+                          sugerirTexto(
+                            producto,
+                            nCantidad,
+                            Number.isFinite(nPrecio) ? nPrecio : 0,
+                            nUnidades,
+                            valor.trim() === '' ? 0 : Number(valor) || 0,
+                          ),
+                        );
+                      }
+                    }}
                   />
                 </Campo>
-                <Campo etiqueta="Unidades por paquete" requerido htmlFor="camp-cantidad" ayuda="Ej.: 4, 6, 12.">
+                <Campo etiqueta="Unidades por paquete" requerido htmlFor="camp-cantidad" ayuda="Cuántas van juntas.">
                   <input
                     id="camp-cantidad"
                     className="control"
@@ -570,7 +647,13 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
                         </strong>{' '}
                         = {pesos(precioUnitario)} c/u.
                         <br />
-                        Utilidad potencial si vendes todo: <strong>{pesos(utilidadPotencial)}</strong>.
+                        {esDueno ? (
+                          <>
+                            Utilidad potencial si vendes todo: <strong>{pesos(utilidadPotencial)}</strong>.
+                          </>
+                        ) : (
+                          'El dueño ve la utilidad de esta promoción en sus números.'
+                        )}
                       </>
                     ) : (
                       'Escribe la cantidad por paquete y el precio para ver el resumen.'
@@ -583,14 +666,14 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
                 etiqueta="Mensaje para WhatsApp"
                 requerido
                 htmlFor="camp-texto"
-                ayuda="El enlace para darse de baja se agrega automáticamente a cada mensaje. Puedes editar el texto libremente."
+                ayuda="Puedes editarlo. Al enviarlo se agregan, aparte, el enlace de pedidos y una nota breve para salir de la lista."
               >
                 <textarea
                   id="camp-texto"
                   className="control"
                   rows={4}
                   maxLength={1200}
-                  placeholder="Ej.: ¡Hola! Hoy nos quedaron sobrantes de pandebono recién hechos…"
+                  placeholder="¡Hola! Hoy salió pandebono recién hecho y te lo dejamos en promoción."
                   value={texto}
                   onChange={(e) => {
                     setTexto(e.target.value);
@@ -607,7 +690,7 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
                       Clientes que recibirán el mensaje <span className="req">*</span>
                     </span>
                     <span className="campo-ayuda" style={{ display: 'block' }}>
-                      Solo aparecen clientes que aceptaron promociones y no se han dado de baja.
+                      La estrella solo los pone de primeros. No los elige para el mensaje.
                     </span>
                   </div>
                   <div className="flex gap-8">
@@ -627,20 +710,73 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
                 {elegibles.length === 0 ? (
                   <Alerta tipo="aviso">No hay clientes disponibles para promociones.</Alerta>
                 ) : (
-                  <div className="lista" style={{ maxHeight: 260, overflowY: 'auto' }}>
-                    {elegibles.map((c) => {
-                      const activo = seleccionados.has(c.id);
-                      return (
-                        <label key={c.id} className={cx('check-cliente', activo && 'activo')}>
-                          <input type="checkbox" checked={activo} onChange={() => alternarCliente(c.id)} />
-                          <span className="crecer">
-                            <strong style={{ display: 'block' }}>{c.nombre}</strong>
-                            <span className="mas-pequeno texto-3">{mostrarWhatsapp(c.whatsapp)}</span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
+                  <>
+                    <div className="buscador-clientes" style={{ marginBottom: 8 }}>
+                      <Search size={16} aria-hidden style={{ position: 'absolute', left: 12, top: 14, color: 'var(--tinta-3)' }} />
+                      <input
+                        className="control"
+                        style={{ paddingLeft: 36 }}
+                        placeholder="Buscar por nombre o celular"
+                        value={busquedaCliente}
+                        onChange={(e) => {
+                          setBusquedaCliente(e.target.value);
+                          setSugerenciasAbiertas(true);
+                        }}
+                        onFocus={() => setSugerenciasAbiertas(true)}
+                        onBlur={() => window.setTimeout(() => setSugerenciasAbiertas(false), 150)}
+                        aria-label="Buscar cliente para la promoción"
+                      />
+                      {sugerenciasAbiertas && busquedaCliente.trim() && sugerenciasCliente.length > 0 && (
+                        <ul className="buscador-clientes-sugerencias" role="listbox">
+                          {sugerenciasCliente.map((c) => (
+                            <li key={c.id}>
+                              <button
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => {
+                                  setBusquedaCliente(c.nombre);
+                                  setSugerenciasAbiertas(false);
+                                }}
+                              >
+                                <strong>{c.nombre}</strong>
+                                <span>{mostrarWhatsapp(c.whatsapp)}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    {clientesVisibles.length === 0 ? (
+                      <Alerta tipo="info">No encontramos clientes que empiecen por “{busquedaCliente.trim()}”.</Alerta>
+                    ) : (
+                      <div className="columna gap-8" style={{ maxHeight: 280, overflowY: 'auto' }}>
+                        {clientesVisibles.map((c) => {
+                          const activo = seleccionados.has(c.id);
+                          return (
+                            <div key={c.id} className="flex gap-6" style={{ alignItems: 'center' }}>
+                              <button
+                                type="button"
+                                className={cx('estrella-cliente', c.destacado && 'activa')}
+                                aria-pressed={Boolean(c.destacado)}
+                                aria-label={c.destacado ? `Quitar destacado a ${c.nombre}` : `Destacar a ${c.nombre}`}
+                                disabled={destacando === c.id}
+                                onClick={() => destacar(c)}
+                              >
+                                <Star size={18} fill={c.destacado ? 'currentColor' : 'none'} aria-hidden />
+                              </button>
+                              <label className={cx('check-cliente crecer', activo && 'activo')}>
+                                <input type="checkbox" checked={activo} onChange={() => alternarCliente(c.id)} />
+                                <span className="crecer">
+                                  <strong style={{ display: 'block' }}>{c.nombre}</strong>
+                                  <span className="mas-pequeno texto-3">{mostrarWhatsapp(c.whatsapp)}</span>
+                                </span>
+                              </label>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
                 )}
 
                 <div className="flex gap-12 envolver mas-pequeno texto-2" style={{ marginTop: 8 }}>
@@ -655,11 +791,7 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
                 </div>
               </div>
 
-              <Alerta tipo="info">
-                <MessageCircle size={16} aria-hidden style={{ display: 'inline', verticalAlign: '-3px' }} /> La
-                aplicación no envía mensajes automáticamente. En la pantalla siguiente abrirás cada chat en WhatsApp con
-                el texto listo y marcarás “Ya envié” cuando lo hayas hecho.
-              </Alerta>
+
             </>
           )}
         </form>

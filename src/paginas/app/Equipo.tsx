@@ -96,8 +96,8 @@ export function PaginaEquipo() {
                 ))}
               </div>
               <div className="tarjeta-pie">
-                Los ayudantes pueden usar Caja, Pedidos, Encargos, Clientes fijos y Clientes y QR. No ven costos,
-                recetas, promociones, reportes financieros ni ajustes.
+                Los ayudantes pueden usar Caja, Pedidos, Encargos, Clientes fijos, Clientes y QR y Promociones. No ven
+                costos, recetas, reportes financieros ni ajustes.
               </div>
             </div>
 
@@ -122,7 +122,7 @@ export function PaginaEquipo() {
                   <div>
                     <strong style={{ display: 'block', fontSize: '0.93rem' }}>Ayudante</strong>
                     <span className="mas-pequeno texto-2">
-                      Lo del día a día: ventas, gastos, fiados, pedidos, encargos, clientes fijos y QR. No ve costos,
+                      Lo del día a día: ventas, gastos, fiados, pedidos, encargos, clientes, QR y promociones. No ve costos,
                       recetas ni ajustes.
                     </span>
                   </div>

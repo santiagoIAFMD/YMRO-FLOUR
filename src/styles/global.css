@@ -3462,6 +3462,23 @@ a.ficha-producto:hover {
   border-color: var(--marca);
   background: var(--marca-tonal);
 }
+.estrella-cliente {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--tinta-3);
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+}
+.estrella-cliente.activa {
+  color: #e0a100;
+}
+.estrella-cliente:hover {
+  background: var(--fondo-2);
+}
 .check-cliente input {
   width: 19px;
   height: 19px;
