@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   BellRing,
+  ChevronDown,
   Copy,
   Info,
   Megaphone,
@@ -311,6 +312,7 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
   const [productoId, setProductoId] = useState('');
   const [unidades, setUnidades] = useState('20');
   const [cupos, setCupos] = useState('');
+  const [listaProductosAbierta, setListaProductosAbierta] = useState(false);
   const [busquedaCliente, setBusquedaCliente] = useState('');
   const [sugerenciasAbiertas, setSugerenciasAbiertas] = useState(false);
   const [destacando, setDestacando] = useState<string | null>(null);
@@ -507,19 +509,38 @@ function HojaNuevaCampana({ onCerrar }: { onCerrar: () => void }) {
           {activos.length > 0 && (
             <>
               <Campo etiqueta="Producto" requerido htmlFor="camp-producto">
-                <select
-                  id="camp-producto"
-                  className="control"
-                  value={productoId}
-                  onChange={(e) => elegirProducto(e.target.value)}
-                >
-                  <option value="">Elige un producto…</option>
-                  {activos.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nombre}
-                    </option>
-                  ))}
-                </select>
+                <div className="selector-producto">
+                  <button
+                    type="button"
+                    id="camp-producto"
+                    className="control selector-producto-boton"
+                    aria-expanded={listaProductosAbierta}
+                    aria-haspopup="listbox"
+                    onClick={() => setListaProductosAbierta((v) => !v)}
+                  >
+                    <span>{producto?.nombre ?? 'Elige un producto…'}</span>
+                    <ChevronDown size={18} aria-hidden />
+                  </button>
+                  {listaProductosAbierta && (
+                    <ul className="selector-producto-lista" role="listbox" aria-label="Productos">
+                      {activos.map((p) => (
+                        <li key={p.id}>
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={p.id === productoId}
+                            onClick={() => {
+                              elegirProducto(p.id);
+                              setListaProductosAbierta(false);
+                            }}
+                          >
+                            {p.nombre}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </Campo>
 
               {esDueno && producto && (
